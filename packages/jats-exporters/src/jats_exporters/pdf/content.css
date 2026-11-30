@@ -156,7 +156,7 @@
 
 .article-content .boxed-text--has-icon {
   position: relative;
-  margin-top: calc(var(--space-l) + 0.5 * 5cqw);
+  margin-top: calc(var(--space-l) + 0.5 * 5%);
 }
 
 .article-content .boxed-text--has-icon > .caption > .title > img.image-size-icon:first-child {
@@ -168,7 +168,7 @@
 }
 
 .article-content .boxed-text--has-icon > .caption > .title {
-  padding-left: calc(2 * var(--space-m) + 5cqw - var(--space-m));
+  padding-left: calc(2 * var(--space-m) + 5% - var(--space-m));
 }
 
 /* ============= Default - oct_ext_Blau ============== */
@@ -409,24 +409,20 @@
 
 /* ============= Relative image sizes ================ */
 
-.article-content {
-  container-type: inline-size;
-}
-
 .article-content img.image-size-icon {
-  width: 5cqw;
+  width: 5%;
 }
 
 .article-content img.image-size-small {
-  width: 25cqw;
+  width: 25%;
 }
 
 .article-content img.image-size-medium {
-  width: 50cqw;
+  width: 50%;
 }
 
 .article-content img.image-size-large {
-  width: 100cqw;
+  width: 100%;
 }
 
 .article-content img {

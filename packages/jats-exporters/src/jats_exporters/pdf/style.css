@@ -395,30 +395,3 @@ a {
 .article-content .fig .permissions * {
   font: var(--font-s);
 }
-
-/* ===================== cqw  ======================== */
-/* WeasyPrint does not support container query units. */
-
-.article-content img.image-size-icon {
-  width: min(calc(0.05 * var(--content-width)), 100%);
-}
-
-.article-content img.image-size-small {
-  width: min(calc(0.25 * var(--content-width)), 100%);
-}
-
-.article-content img.image-size-medium {
-  width: min(calc(0.5 * var(--content-width)), 100%);
-}
-
-.article-content img.image-size-large {
-  width: min(calc(1 * var(--content-width)), 100%);
-}
-
-.article-content .boxed-text--has-icon {
-  margin-top: calc(var(--space-l) + 0.5 * (0.05 * var(--content-width)));
-}
-
-.article-content .boxed-text--has-icon > .caption > .title {
-  padding-left: calc(2 * var(--space-m) + (0.05 * var(--content-width)) - var(--space-l));
-}
