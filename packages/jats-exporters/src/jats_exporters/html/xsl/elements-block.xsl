@@ -245,9 +245,9 @@
     <xsl:template match="table">
         <xsl:copy>
             <xsl:apply-templates select="@*" mode="table-copy"/>
-            <xsl-if test="not(@id)">
+            <xsl:if test="not(@id)">
                 <xsl:call-template name="assign-id"/>
-            </xsl-if>
+            </xsl:if>
             <xsl:apply-templates/>
         </xsl:copy>
     </xsl:template>

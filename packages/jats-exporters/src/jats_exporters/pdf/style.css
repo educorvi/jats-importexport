@@ -378,16 +378,6 @@ a {
   margin: 0 0 var(--space-l);
 }
 
-.article-content .section[data-sec-type=_4octextparaPrologZwischenueberschrift] > :nth-child(1 of .title),
-.article-content .section[data-sec-type=_4octextparaPrologZwischenueberschrift] > :nth-child(1 of .title) * {
-  font: var(--font-m-bold);
-}
-
-.article-content p[data-content-type=_1UnterUeberschrift],
-.article-content p[data-content-type=_1UnterUeberschrift] * {
-  font: var(--font-m-bold);
-}
-
 .article-content .boxed-text > .caption * {
   font: var(--font-m-bold);
 }
