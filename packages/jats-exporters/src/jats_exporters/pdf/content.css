@@ -346,10 +346,6 @@
 
 /* ===================== Colors ====================== */
 
-.article-content .table-wrap table tbody tr.even {
-  background: var(--dguv-background-light);
-}
-
 .article-content .table-wrap table th,
 .article-content .table-wrap table[style=_4octextparaTabelleKopfblau] th,
 .article-content .table-wrap table[style=_4octextparaTabelleKopfSpalte1blau] th,
