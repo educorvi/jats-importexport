@@ -167,7 +167,6 @@
 
 .article-metadata dt {
   font: var(--font-xs-bold);
-  text-transform: uppercase;
   color: var(--dguv-text-secondary);
   margin-bottom: var(--space-xs);
 }
