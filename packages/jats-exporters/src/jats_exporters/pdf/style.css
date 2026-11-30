@@ -167,7 +167,6 @@
 
 .article-metadata dt {
   font: var(--font-xs-bold);
-  text-transform: uppercase;
   color: var(--dguv-text-secondary);
   margin-bottom: var(--space-xs);
 }
@@ -203,6 +202,15 @@
   color: var(--dguv-primary);
   margin-top: 0;
   margin-bottom: var(--space-s);
+}
+
+.article-toc .metadata-title * {
+  font: inherit;
+  color: inherit;
+}
+
+.article-toc .metadata-title .article-id-header {
+  display: none;
 }
 
 .article-toc .toc-entry a::after {
@@ -370,47 +378,10 @@ a {
   margin: 0 0 var(--space-l);
 }
 
-.article-content .section[data-sec-type=_4octextparaPrologZwischenueberschrift] > :nth-child(1 of .title),
-.article-content .section[data-sec-type=_4octextparaPrologZwischenueberschrift] > :nth-child(1 of .title) * {
-  font: var(--font-m-bold);
-}
-
-.article-content p[data-content-type=_1UnterUeberschrift],
-.article-content p[data-content-type=_1UnterUeberschrift] * {
-  font: var(--font-m-bold);
-}
-
 .article-content .boxed-text > .caption * {
   font: var(--font-m-bold);
 }
 
 .article-content .fig .permissions * {
   font: var(--font-s);
-}
-
-/* ===================== cqw  ======================== */
-/* WeasyPrint does not support container query units. */
-
-.article-content img.image-size-icon {
-  width: min(calc(0.05 * var(--content-width)), 100%);
-}
-
-.article-content img.image-size-small {
-  width: min(calc(0.25 * var(--content-width)), 100%);
-}
-
-.article-content img.image-size-medium {
-  width: min(calc(0.5 * var(--content-width)), 100%);
-}
-
-.article-content img.image-size-large {
-  width: min(calc(1 * var(--content-width)), 100%);
-}
-
-.article-content .boxed-text--has-icon {
-  margin-top: calc(var(--space-l) + 0.5 * (0.05 * var(--content-width)));
-}
-
-.article-content .boxed-text--has-icon > .caption > .title {
-  padding-left: calc(2 * var(--space-m) + (0.05 * var(--content-width)) - var(--space-l));
 }

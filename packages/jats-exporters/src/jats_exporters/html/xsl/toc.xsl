@@ -3,8 +3,16 @@
 
     <xsl:template name="make-toc">
         <xsl:param name="front-node" select="front"/>
-        <nav class="article-toc" aria-labelledby="toc-title">
-            <p id="toc-title" class="metadata-title">Inhaltsverzeichnis</p>
+        <nav class="article-toc" aria-label="Inhaltsverzeichnis">
+            <p class="metadata-title">
+                <xsl:variable name="article-id" select="normalize-space(string($front-node/article-meta/article-id))" />
+                <xsl:if test="$article-id">
+                    <span class="article-id-header">
+                        <xsl:value-of select="$article-id"/>
+                    </span>
+                </xsl:if>
+                <span class="toc-header">Inhaltsverzeichnis</span>
+            </p>
             <xsl:call-template name="toc-sections">
                 <xsl:with-param name="sections"
                                 select="//body/sec[title[normalize-space(string(.))] and not(@sec-type = 'toc' or @sec-type = '_4octextparaPrologZwischenueberschrift')] |
