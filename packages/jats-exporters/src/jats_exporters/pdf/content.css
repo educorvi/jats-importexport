@@ -83,6 +83,10 @@
 .article-content .section[data-sec-type=_1Ueberschrift5] > :nth-child(1 of .title) *,
 .article-content .section[data-sec-type=_1Ueberschrift6] > :nth-child(1 of .title),
 .article-content .section[data-sec-type=_1Ueberschrift6] > :nth-child(1 of .title) *,
+.article-content .section[data-sec-type=_4octextparaPrologZwischenueberschrift] > :nth-child(1 of .title),
+.article-content .section[data-sec-type=_4octextparaPrologZwischenueberschrift] > :nth-child(1 of .title) *,
+.article-content p[data-content-type=_1UnterUeberschrift],
+.article-content p[data-content-type=_1UnterUeberschrift] *,
 .article-content .section > h6.title,
 .article-content .section > h6.title * {
   margin: var(--space-m) 0 var(--space-s);
@@ -107,15 +111,10 @@
 
 /* =========== Special headings with type ============ */
 
-.article-content .section[data-sec-type=_4octextparaPrologZwischenueberschrift] > :nth-child(1 of .title),
-.article-content .section[data-sec-type=_4octextparaPrologZwischenueberschrift] > :nth-child(1 of .title) * {
-  font: var(--font-l-bold);
-}
-
-.article-content p[data-content-type=_1UnterUeberschrift],
-.article-content p[data-content-type=_1UnterUeberschrift] * {
-  font: var(--font-l-bold);
-  font-size: calc(1em + 1pt);
+.article-content p[data-content-type=_4octextpara_Anleser],
+.article-content p[data-content-type=_4octextpara_Anleser] * {
+  font-weight: 600;
+  color: var(--dguv-secondary);
 }
 
 .article-content .section[data-sec-type=_4octextparaUeberschrift3BR] > :nth-child(1 of .title),
@@ -622,7 +621,7 @@
 .article-content p,
 .article-content div.div-p {
   margin-top: 0;
-  margin-bottom: var(--space-m);
+  margin-bottom: var(--space-s);
 }
 
 .article-content ol,
