@@ -205,6 +205,15 @@
   margin-bottom: var(--space-s);
 }
 
+.article-toc .metadata-title * {
+  font: inherit;
+  color: inherit;
+}
+
+.article-toc .metadata-title .article-id-header {
+  display: none;
+}
+
 .article-toc .toc-entry a::after {
   content: leader(".") target-counter(attr(href), page);
   color: var(--dguv-text-secondary);
