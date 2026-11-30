@@ -20,13 +20,14 @@
   --dguv-black: #000;
   --dguv-white: #fff;
   --dguv-primary: #004994;
-  --dguv-primary-light: #a1daf8;
+  --dguv-primary-light: #d4edfc;
   --dguv-secondary: #555;
+  --dguv-secondary-30: #c6c6c6;
   --dguv-secondary-light: #ededed;
   --dguv-green: #afca0b;
   --dguv-green-light: #ecf3da;
   --dguv-red: #9b1c18;
-  --dguv-red-light: #f8c7c8;
+  --dguv-red-light: #fdeded;
   --dguv-green-dark: #00812c;
   --dguv-pink: #b81178;
   --dguv-light-blue: #0063af;
@@ -39,12 +40,12 @@
 
 /* font style variables */
 :root {
-	--font-h1: 900 1.875rem/1.2 "Source Sans 3";
-	--font-h2: 900 1.75rem/1.2 "Source Sans 3";
-	--font-h3: 900 1.625rem/1.2 "Source Sans 3";
-	--font-h4: 900 1.5rem/1.2 "Source Sans 3";
-	--font-h5: 900 1.375rem/1.2 "Source Sans 3";
-	--font-h6: 900 1.25rem/1.2 "Source Sans 3";
+  --font-h1: 900 1.875rem/1.2 "Source Sans 3";
+  --font-h2: 900 1.75rem/1.2 "Source Sans 3";
+  --font-h3: 900 1.625rem/1.2 "Source Sans 3";
+  --font-h4: 900 1.5rem/1.2 "Source Sans 3";
+  --font-h5: 900 1.375rem/1.2 "Source Sans 3";
+  --font-h6: 900 1.25rem/1.2 "Source Sans 3";
 
   --font-xxl: 400 1.5rem/1.5 "Source Sans 3";
   --font-xl:  400 1.25rem/1.5 "Source Sans 3";
