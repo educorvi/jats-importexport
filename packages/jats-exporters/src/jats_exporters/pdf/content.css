@@ -444,27 +444,29 @@
 
 .article-content .list {
   margin-bottom: var(--space-l);
+  padding-left: var(--space-l);
 }
 
 .article-content .list .list {
   margin-bottom: 0;
 }
 
-.article-content :is(ul.list, ol.list) {
-  padding-left: var(--space-l);
-}
-
-.article-content :is(ul.list, ol.list) > li {
+.article-content .list > li {
   padding-left: var(--space-s);
   margin-block: var(--space-xs);
 }
 
-.article-content :is(ul.list, ol.list) > li > p {
+.article-content .list > li > p {
   margin-block: 0;
 }
 
 .article-content ul.list {
   list-style-type: disc !important;
+}
+
+.article-content :is(ul.list, ol.list) ul.list,
+.article-content .freie-liste .list-item ul.list {
+  list-style-type: "\2013  " !important;
 }
 
 .article-content ol.list {
