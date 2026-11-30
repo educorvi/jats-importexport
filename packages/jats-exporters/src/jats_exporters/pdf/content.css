@@ -128,7 +128,7 @@
 .article-content .section[data-sec-type=_4octextparaUeberschrift3BR] > :nth-child(1 of .title),
 .article-content .section[data-sec-type=_4octextparaUeberschrift4BR] > :nth-child(1 of .title) {
   background: var(--dguv-green);
-  padding: var(--space-m);
+  padding: var(--space-s) var(--space-m);
 }
 
 /* =================================================== */
@@ -142,12 +142,12 @@
 }
 
 .article-content .boxed-text > .boxed-text-content {
-  padding: var(--space-l);
+  padding: var(--space-m);
 }
 
 .article-content .boxed-text > .caption {
   margin-bottom: 0;
-  padding: var(--space-m) var(--space-l);
+  padding: var(--space-s) var(--space-m);
 }
 
 .article-content .boxed-text > .caption * {
@@ -155,20 +155,20 @@
 }
 
 .article-content .boxed-text--has-icon {
-    position: relative;
-    margin-top: calc(var(--space-l) + 0.5 * 5cqw);
+  position: relative;
+  margin-top: calc(var(--space-l) + 0.5 * 5cqw);
 }
 
 .article-content .boxed-text--has-icon > .caption > .title > img.image-size-icon:first-child {
-    position: absolute;
-    left: var(--space-m);
-    top: 0;
-    transform: translateY(-50%);
-    z-index: 2;
+  position: absolute;
+  left: var(--space-m);
+  top: 0;
+  transform: translateY(-50%);
+  z-index: 2;
 }
 
 .article-content .boxed-text--has-icon > .caption > .title {
-    padding-left: calc(2 * var(--space-m) + 5cqw - var(--space-l));
+  padding-left: calc(2 * var(--space-m) + 5cqw - var(--space-m));
 }
 
 /* ============= Default - oct_ext_Blau ============== */
