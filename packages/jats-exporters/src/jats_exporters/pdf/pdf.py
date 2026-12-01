@@ -26,7 +26,6 @@ class PdfExporter:
 
     ROOT = pathlib.Path(__file__).parent.resolve()
     TEMPLATE = ROOT / "template.html"
-    STYLE = ROOT / "style.css"
 
     html_exporter: HtmlExporter
 
@@ -104,7 +103,6 @@ class PdfExporter:
         """Prepare the context for rendering the PDF template."""
         article_meta = front.to_dict()
         pdf_meta = {}
-        css_content = self._get_css()
 
         if isinstance(part, JATSDocument):
             html_toc, _, _, html_content = self.html_exporter.export_parts(part)
@@ -122,34 +120,54 @@ class PdfExporter:
         titles = [front.journal_title, front.journal_subtitle, front.article_id, front.title]
         pdf_meta["head_title"] = " - ".join(filter(None, titles)) if any(titles) else "DGUV-Dokument"
 
-        pdf_meta["pub_date_ausgabedatum_german"] = self._to_german_date(front.pub_date_ausgabedatum)
-        pdf_meta["pub_date_aktualisierte_fassung_german"] = self._to_german_date(front.pub_date_aktualisierte_fassung)
+        pdf_meta["front_dguv"] = pdf_meta["head_author"]
+        pdf_meta["front_vur"] = "Vorschriften- und Regelwerk"
 
-        pdf_meta["generated_at"] = self._to_german_date(datetime.datetime.now())
-
-        # find impressum in html - should be rendered before the toc
-        soup = BeautifulSoup(html_content, "html.parser")
-        impressum = soup.find("div", attrs={"data-sec-type": "_4octextparaAnlageImpressum"})
-        if impressum:
-            html_impressum = str(impressum)
-            impressum.decompose()
-            html_content = str(soup)
+        ausgabedatum_german = self._to_german_date(front.pub_date_ausgabedatum)
+        pdf_meta["pub_date_ausgabedatum"] = f"Ausgabe: {ausgabedatum_german}" if ausgabedatum_german else None
+        aktualisierte_fassung_german = self._to_german_date(front.pub_date_aktualisierte_fassung)
+        pdf_meta["pub_date_aktualisierte_fassung"] = (
+            f"Aktualisierte Fassung: {aktualisierte_fassung_german}" if aktualisierte_fassung_german else None
+        )
+        pdf_meta["publisher_name"] = f"Herausgegeben von: {front.publisher_name}" if front.publisher_name else None
+        pdf_meta["copyright_1"] = "Diese Publikation ist urheberrechtlich geschützt."
+        pdf_meta["copyright_2"] = (
+            "Die Vervielfältigung, auch auszugsweise, ist nur mit ausdrücklicher Genehmigung gestattet."
+        )
+        pdf_meta["copyright_3"] = "Siehe Nutzungsbestimmungen unter: https://publikationen.dguv.de/nutzungsbestimmungen"
+        pdf_meta["generated_at"] = f"PDF erzeugt am {self._to_german_date(datetime.datetime.now())}"
+        pdf_meta["fachbereich"] = f"Fachbereich {front.fachbereich}" if front.fachbereich else None
+        pdf_meta["sachgebiet"] = f"Sachgebiet {front.sachgebiet}" if front.sachgebiet else None
+        if front.article_id:
+            if pdf_meta["is_partial"]:
+                pdf_meta["footer_article_id"] = f"Auszug aus {front.article_id}"
+            else:
+                pdf_meta["footer_article_id"] = front.article_id
         else:
-            html_impressum = None
+            if pdf_meta["is_partial"]:
+                pdf_meta["footer_article_id"] = "Auszug"
+            else:
+                pdf_meta["footer_article_id"] = ""
+        pdf_meta["footer_article_id"] = (
+            f":root {{--footer-article-id: {self._to_css_string(pdf_meta['footer_article_id'])};}}"
+        )
 
         return {
             "article_meta": article_meta,
             "pdf_meta": pdf_meta,
-            "css_content": css_content,
             "html_toc": html_toc,
             "html_content": html_content,
-            "html_impressum": html_impressum,
         }
 
-    def _get_css(self) -> str:
-        """Load the CSS for PDF generation."""
-        with open(self.STYLE, encoding="utf-8") as css_file:
-            return css_file.read()
+    def _to_css_string(self, value: str) -> str:
+        """Quote a value as a CSS string that is safe to embed in a <style> element."""
+        escaped = []
+        for char in value:
+            if char in '"\\<>&' or ord(char) < 0x20:
+                escaped.append(f"\\{ord(char):x} ")
+            else:
+                escaped.append(char)
+        return f'"{"".join(escaped)}"'
 
     def _to_german_date(self, date_obj: datetime.date | datetime.datetime | None) -> str | None:
         """Convert a datetime.date object to a German date string (DD. MMMM YYYY)."""

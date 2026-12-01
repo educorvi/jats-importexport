@@ -40,26 +40,16 @@
 
 /* font style variables */
 :root {
-  --font-h1: 900 1.875rem/1.2 "Source Sans 3";
-  --font-h2: 900 1.75rem/1.2 "Source Sans 3";
-  --font-h3: 900 1.625rem/1.2 "Source Sans 3";
-  --font-h4: 900 1.5rem/1.2 "Source Sans 3";
-  --font-h5: 900 1.375rem/1.2 "Source Sans 3";
-  --font-h6: 900 1.25rem/1.2 "Source Sans 3";
+  --font-h2: 700 24pt/27pt "Source Sans 3";
+  --font-h3: 700 14pt/17pt "Source Sans 3";
+  --font-h4: 700 12pt/14pt "Source Sans 3";
+  --font-h5: 700 11pt/13pt "Source Sans 3";
+  --font-h6: 700 10pt/13pt "Source Sans 3";
 
-  --font-xxl: 400 1.5rem/1.5 "Source Sans 3";
-  --font-xl:  400 1.25rem/1.5 "Source Sans 3";
-  --font-l:   400 1.125rem/1.5 "Source Sans 3";
-  --font-m:   400 1rem/1.5 "Source Sans 3";
-  --font-s:   400 0.875rem/1.5 "Source Sans 3";
-  --font-xs:  400 0.75rem/1.5 "Source Sans 3";
-  --font-xxs: 400 0.625rem/1.5 "Source Sans 3";
-
-  --font-xxl-bold: 700 1.5rem/1.5 "Source Sans 3";
-  --font-xl-bold:  700 1.25rem/1.5 "Source Sans 3";
-  --font-l-bold:   700 1.15rem/1.5 "Source Sans 3";
-  --font-m-bold:   700 1rem/1.5 "Source Sans 3";
-  --font-s-bold:   700 0.875rem/1.5 "Source Sans 3";
-  --font-xs-bold:  700 0.75rem/1.5 "Source Sans 3";
-  --font-xxs-bold: 700 0.625rem/1.5 "Source Sans 3";
+  --font-text: 400 10pt/13pt "Source Sans 3";
+  --font-text-bold: 700 10pt/13pt "Source Sans 3";
+  --font-small: 400 9pt/12pt "Source Sans 3";
+  --font-small-bold: 700 9pt/12pt "Source Sans 3";
+  --font-tiny: 400 7pt/10pt "Source Sans 3";
+  --font-tiny-bold: 700 7pt/10pt "Source Sans 3";
 }
