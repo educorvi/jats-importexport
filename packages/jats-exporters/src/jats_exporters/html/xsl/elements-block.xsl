@@ -261,13 +261,27 @@
     </xsl:template>
 
 
-    <!-- Apply width style to col elements with a width attribute -->
+    <!-- HTML MultiLength: a bare number means pixels, "n%" is kept, relative "n*" has no CSS equivalent and is skipped -->
     <xsl:template match="col[@width]">
+        <xsl:variable name="width" select="normalize-space(@width)"/>
+        <xsl:variable name="number" select="substring($width, 1, string-length($width) - 1)"/>
+        <xsl:variable name="css-width">
+            <xsl:choose>
+                <xsl:when test="$width != '' and translate($width, '0123456789.', '') = ''">
+                    <xsl:value-of select="concat($width, 'px')"/>
+                </xsl:when>
+                <xsl:when test="$number != '' and substring($width, string-length($width)) = '%' and translate($number, '0123456789.', '') = ''">
+                    <xsl:value-of select="$width"/>
+                </xsl:when>
+            </xsl:choose>
+        </xsl:variable>
         <xsl:copy>
             <xsl:apply-templates select="@*" mode="table-copy"/>
-            <xsl:attribute name="style">
-                <xsl:value-of select="concat('width: ', @width)"/>
-            </xsl:attribute>
+            <xsl:if test="$css-width != ''">
+                <xsl:attribute name="style">
+                    <xsl:value-of select="concat('width: ', $css-width)"/>
+                </xsl:attribute>
+            </xsl:if>
             <xsl:apply-templates/>
         </xsl:copy>
     </xsl:template>
