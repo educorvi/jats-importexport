@@ -2,7 +2,6 @@
 
 import base64
 import datetime
-import json
 import logging
 import pathlib
 from collections.abc import Callable
@@ -149,7 +148,9 @@ class PdfExporter:
                 pdf_meta["footer_article_id"] = "Auszug"
             else:
                 pdf_meta["footer_article_id"] = ""
-        pdf_meta["footer_article_id"] = f":root {{--footer-article-id: {json.dumps(pdf_meta['footer_article_id'])};}}"
+        pdf_meta["footer_article_id"] = (
+            f":root {{--footer-article-id: {self._to_css_string(pdf_meta['footer_article_id'])};}}"
+        )
 
         return {
             "article_meta": article_meta,
@@ -157,6 +158,16 @@ class PdfExporter:
             "html_toc": html_toc,
             "html_content": html_content,
         }
+
+    def _to_css_string(self, value: str) -> str:
+        """Quote a value as a CSS string that is safe to embed in a <style> element."""
+        escaped = []
+        for char in value:
+            if char in '"\\<>&' or ord(char) < 0x20:
+                escaped.append(f"\\{ord(char):x} ")
+            else:
+                escaped.append(char)
+        return f'"{"".join(escaped)}"'
 
     def _to_german_date(self, date_obj: datetime.date | datetime.datetime | None) -> str | None:
         """Convert a datetime.date object to a German date string (DD. MMMM YYYY)."""
