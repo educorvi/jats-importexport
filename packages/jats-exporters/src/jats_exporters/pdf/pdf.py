@@ -127,10 +127,14 @@ class PdfExporter:
         ausgabedatum_german = self._to_german_date(front.pub_date_ausgabedatum)
         pdf_meta["pub_date_ausgabedatum"] = f"Ausgabe: {ausgabedatum_german}" if ausgabedatum_german else None
         aktualisierte_fassung_german = self._to_german_date(front.pub_date_aktualisierte_fassung)
-        pdf_meta["pub_date_aktualisierte_fassung"] = f"Aktualisierte Fassung: {aktualisierte_fassung_german}" if aktualisierte_fassung_german else None
+        pdf_meta["pub_date_aktualisierte_fassung"] = (
+            f"Aktualisierte Fassung: {aktualisierte_fassung_german}" if aktualisierte_fassung_german else None
+        )
         pdf_meta["publisher_name"] = f"Herausgegeben von: {front.publisher_name}" if front.publisher_name else None
         pdf_meta["copyright_1"] = "Diese Publikation ist urheberrechtlich geschützt."
-        pdf_meta["copyright_2"] = "Die Vervielfältigung, auch auszugsweise, ist nur mit ausdrücklicher Genehmigung gestattet."
+        pdf_meta["copyright_2"] = (
+            "Die Vervielfältigung, auch auszugsweise, ist nur mit ausdrücklicher Genehmigung gestattet."
+        )
         pdf_meta["copyright_3"] = "Siehe Nutzungsbestimmungen unter: https://publikationen.dguv.de/nutzungsbestimmungen"
         pdf_meta["generated_at"] = f"PDF erzeugt am {self._to_german_date(datetime.datetime.now())}"
         pdf_meta["fachbereich"] = f"Fachbereich {front.fachbereich}" if front.fachbereich else None
