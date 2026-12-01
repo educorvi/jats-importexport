@@ -150,7 +150,6 @@ class PdfExporter:
         return {
             "article_meta": article_meta,
             "pdf_meta": pdf_meta,
-            # "css_content": css_content,
             "html_toc": html_toc,
             "html_content": html_content,
         }

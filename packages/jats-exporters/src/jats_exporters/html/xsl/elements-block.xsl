@@ -261,6 +261,18 @@
     </xsl:template>
 
 
+    <!-- Apply width style to col elements with a width attribute -->
+    <xsl:template match="col[@width]">
+        <xsl:copy>
+            <xsl:apply-templates select="@*" mode="table-copy"/>
+            <xsl:attribute name="style">
+                <xsl:value-of select="concat('width: ', @width)"/>
+            </xsl:attribute>
+            <xsl:apply-templates/>
+        </xsl:copy>
+    </xsl:template>
+
+
     <xsl:template match="th | td">
         <xsl:copy>
             <xsl:apply-templates select="@*" mode="table-copy"/>
