@@ -83,6 +83,10 @@
   page: wide-table;
 }
 
+body {
+  margin: 0;
+}
+
 /* =================================================== */
 /* ==================== Cover Page =================== */
 /* =================================================== */
@@ -135,13 +139,14 @@
 
 .article-header .article-title {
   margin: 0;
-  font: 700 24pt/1.5 "Source Sans 3";
+  font: 700 24pt/26pt "Source Sans 3";
   color: var(--dguv-white);
 }
 
 .article-header .article-subtitle {
   margin: 0;
-  font: 400 16pt "Source Sans 3";
+  margin-top: 8pt;
+  font: 400 16pt/18pt "Source Sans 3";
   color: var(--dguv-white);
 }
 
