@@ -21,7 +21,6 @@
   --cover-font: 400 var(--cover-font-size)/16.8pt "Source Sans 3";
   --cover-info-font-size: 10pt;
   --cover-info-font: 400 var(--cover-info-font-size)/13pt "Source Sans 3";
-  --pdf-font: 400 11pt/1.5 "Source Sans 3";
 }
 
 @font-face {
@@ -47,6 +46,18 @@
   src: url("assets/fonts/pdf/SourceSans3-Italic.otf") format("opentype");
   font-style: italic;
   font-weight: 400;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("assets/fonts/pdf/SourceSans3-SemiboldIt.otf") format("opentype");
+  font-style: italic;
+  font-weight: 600;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("assets/fonts/pdf/SourceSans3-BoldIt.otf") format("opentype");
+  font-style: italic;
+  font-weight: 700;
 }
 
 @page {
@@ -81,10 +92,6 @@
 
 .article-content .table-wrap:has(col:nth-child(7)) {
   page: wide-table;
-}
-
-body {
-  margin: 0;
 }
 
 /* =================================================== */
@@ -217,7 +224,7 @@ body {
   font: var(--font-h2);
   color: var(--dguv-primary);
   margin-top: 0;
-  margin-bottom: var(--space-s);
+  margin-bottom: var(--space-l2);
 }
 
 .article-toc .metadata-title * {
@@ -241,6 +248,16 @@ body {
 /* Remove padding for top-level TOC list */
 .article-toc > ul {
   padding-left: 0 !important;
+}
+
+.article-toc .toc-entry[data-toc-level="1"] > .toc-title,
+.article-toc .toc-entry[data-toc-level="1"] > .toc-title * {
+  color: var(--dguv-text) !important;
+  font: var(--font-text-bold) !important;
+}
+
+.article-toc .toc-entry[data-toc-level="1"] > .toc-label {
+  color: var(--dguv-text) !important;
 }
 
 /* ================ Default HTML Styles ============== */
@@ -321,7 +338,8 @@ body {
 .article-content tr,
 .article-content .fig,
 .article-content .disp-formula,
-.article-content .blockquote {
+.article-content .blockquote,
+.article-content .freie-liste {
   break-inside: avoid;
 }
 
@@ -365,7 +383,11 @@ body {
 html {
   color: var(--dguv-text);
   background: var(--dguv-white);
-  font: var(--pdf-font);
+  font: var(--font-text);
+}
+
+body {
+  margin: 0;
 }
 
 a {
@@ -375,14 +397,18 @@ a {
 }
 
 .article-content .table-wrap {
-  font: var(--font-s);
+  font: var(--font-small);
+}
+
+.article-content .blockquote {
+  margin-inline: 0;
 }
 
 /* ================== Overrides  ===================== */
 
 .article-content {
   margin-bottom: 0;
-  font: var(--font-m);
+  font: var(--font-text);
 }
 
 .article-content .section[data-sec-type=_1KapitelUeberschrift] > :nth-child(1 of .title),
@@ -395,9 +421,52 @@ a {
 }
 
 .article-content .boxed-text > .caption * {
-  font: var(--font-m-bold);
+  font: var(--font-text-bold);
+}
+
+.article-content .table-wrap .caption,
+.article-content .table-wrap .abstract,
+.article-content .table-wrap .caption *,
+.article-content .table-wrap .abstract * {
+  font: var(--font-small);
+}
+
+.article-content .table-wrap .caption .label {
+  font: var(--font-small-bold);
+}
+
+.article-content .fig .caption,
+.article-content .fig .caption * {
+  font: var(--font-small);
+}
+
+.article-content .fig .caption .label {
+  font: var(--font-small-bold);
 }
 
 .article-content .fig .permissions * {
-  font: var(--font-s);
+  font: var(--font-tiny);
+}
+
+/* ============= Relative image sizes ================ */
+
+.article-content img.image-size-icon {
+  width: min(5%, 8mm);
+}
+
+.article-content img.image-size-small {
+  width: min(25%, 40mm);
+}
+
+.article-content img.image-size-medium {
+  width: min(50%, 75mm);
+}
+
+.article-content img.image-size-large {
+  width: min(100%, 135mm);
+}
+
+.article-content img {
+  max-width: min(100%, 135mm);
+  height: auto;
 }
