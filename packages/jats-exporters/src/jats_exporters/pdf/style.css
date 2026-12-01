@@ -15,14 +15,13 @@
 /* =================================================== */
 
 :root {
-  --logo-width: 38mm;
+  --cover-dark: #004893;
+  --cover-light: #1493d1;
+  --cover-font-size: 14pt;
+  --cover-font: 400 var(--cover-font-size)/16.8pt "Source Sans 3";
+  --cover-info-font-size: 10pt;
+  --cover-info-font: 400 var(--cover-info-font-size)/13pt "Source Sans 3";
   --pdf-font: 400 11pt/1.5 "Source Sans 3";
-  --pdf-title: 900 2.5rem/1.2 "Source Sans 3";
-  --content-width: calc(210mm - 20mm - 20mm);
-}
-
-.article-header .article-id {
-  string-set: article-id content();
 }
 
 @font-face {
@@ -52,37 +51,21 @@
 
 @page {
   size: A4;
-  margin: 20mm 20mm 20mm 20mm;
-  @top-left {
-    color: var(--dguv-text-secondary);
-    content: string(article-id);
-    font: var(--font-xs);
-  }
+  margin: 15mm 32.5mm 20.5mm 17.5mm;
   @bottom-left {
-    content: "";
-    width: var(--logo-width);
-    height: auto;
-    background-image: url("assets/logos/dguv-rgb-logo-korrigiert.svg");
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: left center;
-  }
-  @bottom-center {
     color: var(--dguv-text-secondary);
-    content: "DGUV Vorschriften- und Regelwerk";
-    font: var(--font-xs);
+    content: var(--footer-article-id);
+    font: var(--cover-info-font);
   }
   @bottom-right {
     color: var(--dguv-text-secondary);
     content: "Seite " counter(page) " von " counter(pages);
-    font: var(--font-xs);
+    font: var(--cover-info-font);
   }
 }
 
 @page :first {
-  @top-left {
-    content: none;
-  }
+  margin: 0mm;
   @bottom-left {
     content: none;
   }
@@ -93,7 +76,7 @@
 
 @page wide-table {
   size: A4 landscape;
-  margin: 20mm 20mm 20mm 20mm;
+  margin: 17.5mm 15mm 20.5mm 15mm;
 }
 
 .article-content .table-wrap:has(col:nth-child(7)) {
@@ -110,83 +93,111 @@
 
 /* ======================= Logo ====================== */
 
-.pdf-logo-container {
-  margin-bottom: var(--space-l);
+#logo-dguv {
+  width: 57.7mm;
+  height: auto;
+  position: absolute;
+  top: 12mm;
+  left: 10mm;
+  margin: 0;
 }
 
-.pdf-logo {
-  width: var(--logo-width);
-  max-width: 100%;
-  height: auto;
+#logo-vur {
+  height: 10mm;
+  width: auto;
+  position: absolute;
+  top: 14mm;
+  left: 154mm;
+  margin: 0;
 }
 
 /* ===================== Header ====================== */
 
-.article-header .article-id {
-  color: var(--dguv-text-secondary);
-  font: var(--font-m-bold);
+.article-header {
+  position: absolute;
+  top: 58mm;
+  left: 0;
+  width: 167mm;
+}
+
+.article-header-dark {
+  background-color: var(--cover-dark);
+  padding: 10mm 16mm 15mm 13mm;
+  min-height: calc(51mm - 10mm - 15mm);
+}
+
+.article-header-light {
+  background-color: var(--cover-light);
+  padding: 0mm 16mm 0mm 13mm;
+  height: 14mm;
+  line-height: 14mm;
 }
 
 .article-header .article-title {
-  margin: var(--space-m) 0;
-  font: var(--pdf-title);
-  color: var(--dguv-primary);
+  margin: 0;
+  font: 700 24pt/1.5 "Source Sans 3";
+  color: var(--dguv-white);
 }
 
 .article-header .article-subtitle {
-  margin: var(--space-m) 0 var(--space-l);
-  font: var(--font-xxl);
-  color: var(--dguv-text-secondary);
+  margin: 0;
+  font: 400 16pt "Source Sans 3";
+  color: var(--dguv-white);
+}
+
+.article-header .article-id {
+  margin: 0;
+  font: 600 16pt "Source Sans 3";
+  color: var(--dguv-white);
+  position: relative;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 /* ===================== Metadata ==================== */
 
 .article-metadata {
-  margin-top: var(--space-l3);
-  padding-top: var(--space-l2);
-  border-top: 1px solid var(--dguv-border);
+  position: absolute;
+  top: calc(191mm - var(--cover-font-size));
+  left: 0;
+  width: 167mm;
+  padding-left: 13mm;
 }
 
-.article-metadata dl {
+.article-metadata p {
   margin: 0;
 }
 
-.article-metadata-row {
-  display: grid;
-  gap: var(--space-m);
-  margin-bottom: var(--space-l);
+.article-metadata .article-pub-dates {
+  position: absolute;
+  top: 0;
+  font: var(--cover-font);
 }
 
-.article-metadata-row-1 {
-  grid-template-columns: repeat(1, minmax(0, 1fr));
+.article-metadata .article-publisher {
+  position: absolute;
+  top: 17mm;
+  font: var(--cover-font);
 }
 
-.article-metadata-row-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.article-metadata .article-categories {
+  position: absolute;
+  top: calc(17mm + 10mm);
+  font: var(--cover-font);
 }
 
-.article-metadata dt {
-  font: var(--font-xs-bold);
-  color: var(--dguv-text-secondary);
-  margin-bottom: var(--space-xs);
+.article-metadata .article-copyright {
+  position: absolute;
+  top: calc(17mm + 10mm + 28mm + var(--cover-font-size) - var(--cover-info-font-size));
+  font: var(--cover-info-font);
 }
 
-.article-metadata dd {
-  margin: 0;
-}
-
-.article-metadata .note {
-  margin-top: var(--space-l);
-  color: var(--dguv-text-secondary);
-  font: var(--font-xs);
-}
-
-/* =================================================== */
-/* ==================== Impressum ==================== */
-/* =================================================== */
-
-.article-content.article-impressum {
-  break-after: page;
+.article-metadata .article-info {
+  position: absolute;
+  top: calc(17mm + 10mm + 28mm + 26.5mm + var(--cover-font-size) - var(--cover-info-font-size));
+  font: var(--cover-info-font);
 }
 
 /* =================================================== */
