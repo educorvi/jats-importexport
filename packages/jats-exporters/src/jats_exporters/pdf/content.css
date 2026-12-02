@@ -348,6 +348,7 @@
 .article-content .table-wrap table th *,
 .article-content .table-wrap table td:first-of-type * {
   color: inherit;
+  text-decoration-color: inherit;
 }
 
 /* =================================================== */
@@ -604,4 +605,15 @@
   color: var(--dguv-primary);
   font: inherit;
   vertical-align: baseline;
+  text-decoration-line: underline;
+  text-decoration-color: var(--dguv-primary);
+  text-decoration-thickness: 1px;
+  text-underline-position: from-font;
+  text-underline-offset: 2px;
+  text-decoration-skip-ink: auto;
+  transition: none;
+}
+
+.article-content a:hover {
+  text-decoration-thickness: 2px;
 }

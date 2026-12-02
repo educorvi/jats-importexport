@@ -288,7 +288,11 @@
 }
 
 .article-toc a:hover {
-  text-decoration: underline;
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-position: from-font;
+  text-underline-offset: 2px;
+  text-decoration-skip-ink: auto;
 }
 
 .article-toc a:focus-visible {
@@ -383,12 +387,6 @@ html {
 
 body {
   margin: 0;
-}
-
-a {
-  color: var(--dguv-primary);
-  font: inherit;
-  vertical-align: baseline;
 }
 
 .article-content .table-wrap {
