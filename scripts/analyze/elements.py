@@ -44,12 +44,13 @@ class Scanner:
             return
 
         display = _display_path(path)
-        for element in root.iter():
-            if _localname(element) != self.element_name:
-                continue
+        for element in root.findall(f".//{self.element_name}"):
+            num_parents = len(self.element_name.split("/"))
             parent = element.getparent()
+            for _ in range(num_parents - 1):
+                parent = parent.getparent() if parent is not None else None
             parent_name = _localname(parent) if parent is not None else "(root)"
-            parent_element = f"{parent_name}/{_localname(element)}"
+            parent_element = f"{parent_name}/{self.element_name}"
             self.occurrences[parent_element].append((display, element.sourceline or 0))
 
     def write_report(self, path: Path) -> None:

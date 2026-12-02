@@ -54,17 +54,14 @@ class Scanner:
             return
 
         display = _display_path(path)
-        for element in root.iter():
-            if _localname(element) != self.element_name:
-                continue
-            element_name = _localname(element)
+        for element in root.findall(f".//{self.element_name}"):
             child_names = sorted({_localname(child) for child in element if isinstance(child.tag, str)})
             if _has_mixed_content(element):
                 self.mixed_content[", ".join(child_names)].append((display, element.sourceline or 0))
             if not child_names:
                 child_names = ["(no children)"]
             for child_name in child_names:
-                child_path = f"{element_name}/{child_name}"
+                child_path = f"{self.element_name}/{child_name}"
                 self.occurrences[child_path].append((display, element.sourceline or 0))
 
     def write_report(self, path: Path) -> None:
