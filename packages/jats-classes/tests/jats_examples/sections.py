@@ -16,7 +16,7 @@ _BACK = """
 <app-group id="app-group" content-type="appendices">
     <label>Appendix Group Label</label>
     <title>Appendix Group Title</title>
-    <app id="app1" app-type="annex">
+    <app id="app1" content-type="annex">
         <label>A</label>
         <title>First Appendix</title>
         <p>Appendix text content.</p>
@@ -148,19 +148,18 @@ BACK_MULTIPLE_APPENDIX_GROUPS = """
 APP_GROUP_MULTIPLE_APPENDIXES = """
 <app-group content-type="appendices">
     <title>Group With Two Appendixes</title>
-    <app app-type="annex">
+    <app content-type="annex">
         <label>A</label>
         <title>Appendix A</title>
         <p>Content A.</p>
     </app>
-    <app app-type="annex">
+    <app content-type="annex">
         <label>B</label>
         <title>Appendix B</title>
         <p>Content B.</p>
     </app>
 </app-group>"""
 
-# app-group's content-type and app's app-type attributes are both optional
 APP_GROUP_WITHOUT_OPTIONAL_ATTRIBUTES = """
 <app-group>
     <title>Group Without Optional Attributes</title>
@@ -170,40 +169,6 @@ APP_GROUP_WITHOUT_OPTIONAL_ATTRIBUTES = """
     </app>
 </app-group>"""
 
-# --------------------------------------------------
-# Full document valid against the real DGUV JATS schema
-# (the schema does not define an "app-type" attribute on <app>,
-# only "content-type", so this fixture avoids it)
-# --------------------------------------------------
-
-_SCHEMA_VALID_BODY = """
-<sec sec-type="intro">
-    <label>1.</label>
-    <title>Introduction</title>
-    <p>This is the first paragraph.</p>
-    <sec sec-type="subsection">
-        <label>1.1</label>
-        <title>Nested Subsection</title>
-        <p>Nested content.</p>
-    </sec>
-</sec>"""
-
-_SCHEMA_VALID_BACK = """
-<app-group content-type="appendices">
-    <label>Appendix Group Label</label>
-    <title>Appendix Group Title</title>
-    <app content-type="annex">
-        <label>A</label>
-        <title>First Appendix</title>
-        <p>Appendix text content.</p>
-        <sec>
-            <title>Appendix Subsection</title>
-            <p>Subtext.</p>
-        </sec>
-    </app>
-</app-group>"""
-
-SCHEMA_VALID_SECTION_DOCUMENT = get_jats_doc(body=_SCHEMA_VALID_BODY, back=_SCHEMA_VALID_BACK)
 
 # --------------------------------------------------
 # Invalid according to the XSD: <sec> must have a title or a label (+ optional title)

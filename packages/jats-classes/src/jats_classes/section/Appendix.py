@@ -48,7 +48,7 @@ class Appendix(GenericSection, JATSClassInterface):
 
     @property
     def _sec_type_attr_name(self) -> str:
-        return "app-type"
+        return "content-type"
 
     @classmethod
     def from_xml_element(cls, app: etree._Element) -> Appendix:
@@ -60,7 +60,7 @@ class Appendix(GenericSection, JATSClassInterface):
         Returns:
             An Appendix instance.
         """
-        app_type = app.attrib.get("app-type")
+        app_type = app.attrib.get("content-type")
         section_id = element_attribute(app, ".", "id")
         label_title_raw = cls._get_raw_label_title(app)
         content_raw = cls._get_raw_content(app)
