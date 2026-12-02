@@ -45,7 +45,7 @@ class Body(JATSClassInterface):
         sections = [Section.from_xml_element(sec_elem) for sec_elem in body.findall("sec")]
 
         # move body content to a section
-        body_content_raw = GenericSection.get_raw_content(body)
+        body_content_raw = GenericSection.get_raw_content(body, keep_comments_and_pis=False)
         if body_content_raw:
             logger.warning(
                 "Body element contains raw content outside of <sec> elements. Content will be moved to a new section."

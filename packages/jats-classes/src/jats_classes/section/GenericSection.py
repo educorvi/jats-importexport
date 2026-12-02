@@ -132,7 +132,9 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
         return label_string + title_string
 
     @classmethod
-    def _get_raw_content(cls, section: etree._Element, not_break_tags: list[str] = []) -> str | None:
+    def _get_raw_content(
+        cls, section: etree._Element, not_break_tags: list[str] = [], keep_comments_and_pis: bool = True
+    ) -> str | None:
         """Extract inner raw XML content, ignoring label, title, and nested sections."""
         result = ""
         nodes = section.xpath("./node()")
@@ -142,6 +144,9 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
         for node in nodes:
             if isinstance(node, str):
                 result += try_repair_mojibake(node)
+                continue
+
+            if not keep_comments_and_pis and isinstance(node, (etree._Comment, etree._ProcessingInstruction)):
                 continue
 
             if not isinstance(node, etree._Element):
@@ -166,9 +171,9 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
         return result
 
     @classmethod
-    def get_raw_content(cls, element: etree._Element) -> str | None:
+    def get_raw_content(cls, element: etree._Element, keep_comments_and_pis: bool = True) -> str | None:
         """Public method to get the raw content of a section like element."""
-        return cls._get_raw_content(element)
+        return cls._get_raw_content(element, keep_comments_and_pis=keep_comments_and_pis)
 
     def extract_keywords(self) -> list[str]:
         keywords: list[str] = []
