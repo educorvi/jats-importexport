@@ -176,7 +176,7 @@
     <xsl:template match="app">
         <xsl:call-template name="make-section">
             <xsl:with-param name="sec-class" select="'app'"/>
-            <xsl:with-param name="sec-type" select="@app-type"/>
+            <xsl:with-param name="sec-type" select="@content-type"/>
         </xsl:call-template>
     </xsl:template>
 

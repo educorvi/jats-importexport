@@ -15,7 +15,6 @@ from jats_examples.sections import (
 	INVALID_DOC_REF_LIST_BEFORE_SEC,
 	INVALID_DOC_SEC_MISSING_TITLE_AND_LABEL,
 	INVALID_SEC_MISSING_TITLE_AND_LABEL,
-	SCHEMA_VALID_SECTION_DOCUMENT,
 	SECTION_DOCUMENT,
 	SECTION_EMPTY_TITLE,
 	SECTION_LABEL_ONLY,
@@ -81,7 +80,7 @@ def test_back_appendix_parsing():
 	assert len(app_group.sections) == 1
 	app = app_group.sections[0]
 	assert isinstance(app, Appendix)
-	assert app.sec_type == "annex"  # maps to app-type attribute
+	assert app.sec_type == "annex"  # maps to content-type attribute
 	assert app.section_id == "app1"
 	assert app.label == "A"
 	assert app.title == "First Appendix"
@@ -260,7 +259,7 @@ def test_jats_document_rejects_ref_list_before_nested_sec_against_schema():
 
 
 def test_jats_document_accepts_section_document_against_schema():
-	doc = JATSDocument.from_xml(SCHEMA_VALID_SECTION_DOCUMENT, xsd_path=XSD_PATH)
+	doc = JATSDocument.from_xml(SECTION_DOCUMENT, xsd_path=XSD_PATH)
 	assert doc.article.body.sections[0].title == "Introduction"
 	assert doc.article.back is not None
 	assert doc.article.back.sections[0].sections[0].title == "First Appendix"
