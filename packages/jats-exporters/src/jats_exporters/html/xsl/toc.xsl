@@ -15,9 +15,9 @@
             </p>
             <xsl:call-template name="toc-sections">
                 <xsl:with-param name="sections"
-                                select="//body/sec[title[normalize-space(string(.))] and not(@sec-type = 'toc' or @sec-type = '_4octextparaPrologZwischenueberschrift')] |
+                                select="//body/sec[title[normalize-space(string(.))] and not(@sec-type = '_4octextparaPrologZwischenueberschrift')] |
                                     //back/app-group[title[normalize-space(string(.))]] |
-                                    //back/sec[title[normalize-space(string(.))] and not(@sec-type = 'toc')] |
+                                    //back/sec[title[normalize-space(string(.))]] |
                                     //back/app[title[normalize-space(string(.))]] |
                                     //back/ref-list[title[normalize-space(string(.))]] |
                                     //back/glossary[title[normalize-space(string(.))]]"/>
@@ -59,7 +59,7 @@
                             </a>
                         </span>
                         <xsl:variable name="subsections"
-                                      select="sec[title[normalize-space(string(.))] and not(@sec-type = 'toc' or @sec-type = '_4octextparaPrologZwischenueberschrift')] |
+                                      select="sec[title[normalize-space(string(.))] and not(@sec-type = '_4octextparaPrologZwischenueberschrift')] |
                                             app[title[normalize-space(string(.))]] |
                                             ref-list[title[normalize-space(string(.))]] |
                                             glossary[title[normalize-space(string(.))]]"/>

@@ -132,7 +132,7 @@
 }
 
 /* =================================================== */
-/* ============ Boxed text, DA, Preamble ============= */
+/* =================== Boxed text ==================== */
 /* =================================================== */
 
 /* ================ General spacing ================== */
@@ -248,32 +248,6 @@
 .article-content .boxed-text[data-content-type=oct_ext_Norm-Auszug] * {
   color: var(--dguv-secondary);
   font-style: italic;
-}
-
-/* Durchführungsanweisungen */
-
-.article-content .section[data-sec-type=highlight-info] {
-  margin-block: var(--space-l);
-  padding: var(--space-l);
-  border-left: 2px solid var(--dguv-green);
-  background: var(--dguv-green-light);
-}
-
-.article-content .section[data-sec-type=highlight-info] > .title {
-  margin-top: 0;
-}
-
-/* Vorbemerkungen */
-
-.article-content .section[data-sec-type=preamble] {
-  margin-block: var(--space-l);
-  padding: var(--space-l);
-  border-left: 2px solid var(--dguv-primary);
-  background: var(--dguv-primary-light);
-}
-
-.article-content .section[data-sec-type=preamble] > .title {
-  margin-top: 0;
 }
 
 /* =================================================== */
