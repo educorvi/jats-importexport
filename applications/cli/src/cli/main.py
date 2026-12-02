@@ -1,4 +1,5 @@
 import glob
+import io
 import shutil
 import tempfile
 import zipfile
@@ -10,6 +11,7 @@ from pathlib import Path
 import jats_classes
 import typer
 import xmlschema
+from api.services.upload import _create_xml_parser
 from jats_classes import JATSDocument
 from jats_exporters.jats import JatsExporter
 from jats_importexport_client import ApiClient, Configuration
@@ -332,9 +334,12 @@ def _parse_jats_schema(xsd_path: str) -> xmlschema.XMLSchema:
     return xmlschema.XMLSchema(xsd_path)
 
 
-def _validate_xml_content(xml_content: str, source_name: str, xsd_path: str) -> None:
+def _validate_xml_content(xml_content: bytes, source_name: str, xsd_path: str) -> None:
     try:
-        document = JATSDocument.from_xml(xml_content, xsd_path=xsd_path)
+        parser = _create_xml_parser()
+        xml_tree = etree.parse(io.BytesIO(xml_content), parser=parser)
+        new_xml_content = etree.tostring(xml_tree, encoding="unicode")
+        document = JATSDocument.from_xml(new_xml_content, xsd_path=xsd_path)
     except Exception as error:
         raise ValueError(f"Source JATS '{source_name}' is invalid: {error}") from error
 
@@ -354,18 +359,18 @@ def _validate_single_file(file: Path, xsd_path: str) -> int:
             file_to_process = temporary_zip
 
         if file_to_process.suffix.lower() == ".xml":
-            _validate_xml_content(file_to_process.read_text(encoding="utf-8"), str(file), xsd_path)
-            validated_sources = [str(file)]
+            _validate_xml_content(file_to_process.read_bytes(), str(file), xsd_path)
+            validated_sources = [file.name]
         else:
             with zipfile.ZipFile(file_to_process) as archive:
                 xml_entries = [entry for entry in archive.infolist() if entry.filename.lower().endswith(".xml")]
                 if not xml_entries:
                     raise ValueError("Archive contains no XML files")
                 for entry in xml_entries:
-                    _validate_xml_content(archive.read(entry).decode("utf-8"), entry.filename, xsd_path)
-                validated_sources = [entry.filename for entry in xml_entries]
+                    _validate_xml_content(archive.read(entry), entry.filename, xsd_path)
+                validated_sources = [Path(entry.filename).name for entry in xml_entries]
     except Exception as error:
-        console.print(f"[bold red]✖ INVALID[/bold red] {file}\n[red]{error}[/red]")
+        console.print(f"[bold red]✖ INVALID[/bold red] {file.name}\n[red]{error}[/red]")
         return 1
     finally:
         if temporary_zip and temporary_zip.exists():
@@ -373,7 +378,7 @@ def _validate_single_file(file: Path, xsd_path: str) -> int:
             temporary_zip.unlink()
 
     console.print(
-        f"[bold green]✔ VALID[/bold green] {file} "
+        f"[bold green]✔ VALID[/bold green] {file.name} "
         f"[dim]({len(validated_sources)} JATS document(s), import and export)[/dim]"
     )
     return 0
