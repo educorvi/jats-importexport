@@ -83,14 +83,12 @@ class PdfExporter:
         size = 16
         for formula in formulas:
             mathml = ElementTree.fromstring(str(formula))
-            display = mathml.attrib.setdefault("display", "inline")
             equation = Math(mathml, size=size)
             svg = equation.svgxml()
             encoded = base64.b64encode(ElementTree.tostring(svg)).decode("ascii")
             image = soup.new_tag("img")
             image["src"] = f"data:image/svg+xml;base64,{encoded}"
             image["alt"] = formula.get("alttext") or formula.get_text(" ", strip=True)
-            image["class"] = f"pdf-math pdf-math--{'block' if display == 'block' else 'inline'}"
             if formula.get("id"):
                 image["id"] = formula["id"]
             width = float(svg.attrib["width"]) / size

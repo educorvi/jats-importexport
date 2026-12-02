@@ -363,19 +363,16 @@
 /* ====================== Math ======================= */
 
 /* Equations are typeset as SVG before WeasyPrint renders this document. */
-.article-content .pdf-math.pdf-math--inline {
+.article-content .inline-formula img {
   display: inline-block;
   max-width: 100%;
   height: auto;
-  margin: 0;
 }
 
-.article-content .pdf-math.pdf-math--block {
+.article-content .disp-formula img {
   display: block;
   max-width: 100%;
   height: auto;
-  margin: var(--space-s) auto;
-  break-inside: avoid;
 }
 
 /* =================== General  ====================== */
