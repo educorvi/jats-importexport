@@ -2869,6 +2869,8 @@
             <xsd:enumeration value="oct_ext_BR-Hinweis"/>
             <xsd:enumeration value="oct_ext_Literaturhinweis"/>
             <xsd:enumeration value="oct_ext_Norm-Auszug"/>
+            <xsd:enumeration value="Video"/>
+            <xsd:enumeration value="Audio"/>
           </xsd:restriction>
         </xsd:simpleType>
       </xsd:attribute>
@@ -3072,13 +3074,7 @@
         <xsd:element ref="nested-kwd"/>
       </xsd:choice>
       <xsd:attribute name="specific-use" type="xsd:string"/>
-      <xsd:attribute name="kwd-group-type">
-        <xsd:simpleType>
-          <xsd:restriction base="xsd:NMTOKEN">
-            <xsd:enumeration value="author-generated"/>
-          </xsd:restriction>
-        </xsd:simpleType>
-      </xsd:attribute>
+      <xsd:attribute name="kwd-group-type" type="xsd:string"/>
       <xsd:attribute ref="xml:lang"/>
     </xsd:complexType>
   </xsd:element>
@@ -3827,13 +3823,9 @@
       <xsd:sequence>
         <xsd:element ref="label" minOccurs="0"/>
         <xsd:element ref="title" minOccurs="0"/>
+      	<xsd:element ref="term-head" minOccurs="0"/>
+        <xsd:element ref="def-head" minOccurs="0"/>
       	<xsd:choice minOccurs="0" maxOccurs="unbounded">
-      		<xsd:element ref="term-head"/>
-      	</xsd:choice>
-      	<xsd:choice minOccurs="0" maxOccurs="unbounded">
-      		<xsd:element ref="def-head"/>
-      	</xsd:choice>
-        <xsd:choice minOccurs="0" maxOccurs="unbounded">
           <xsd:element ref="def-item"/>
         </xsd:choice>
         <xsd:choice minOccurs="0" maxOccurs="unbounded">
