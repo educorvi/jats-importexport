@@ -340,7 +340,7 @@
   font-weight: 700;
 }
 
-.article-content .table-wrap table :is(th, td) {
+.article-content .table-wrap table:not([style=_4octextparaTabelleOhneRahmen]) :is(th, td) {
   border: 1px solid var(--dguv-border);
 }
 
