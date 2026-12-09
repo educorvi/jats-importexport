@@ -73,7 +73,11 @@ class Front(BaseModel):
     veroeffentlichungsstatus: Optional[StrictStr]
     bildnachweis: Optional[StrictStr]
     ueberschriften_mit_nummerierung: Optional[StrictBool]
-    __properties: ClassVar[List[str]] = ["xml_lang", "journal_id", "journal_title", "journal_subtitle", "issn", "publisher_name", "publisher_institution", "publisher_addr_line", "publisher_postal_code", "publisher_city", "publisher_phone", "publisher_email", "publisher_uri", "article_id", "title", "article_subtitle", "author_surname", "co_author_surname", "co_author_aff", "self_uri", "article_categories", "related_articles_translations_map", "related_articles_map", "pub_date_ausgabedatum", "pub_date_aktualisierte_fassung", "history_initial_publication", "history_correction", "history_latest_version", "copyright_statement", "copyright_holder", "abstract_short_title", "abstract_short", "abstract_summary_title", "abstract_summary", "subjects", "beschreibender_typ", "bisherige_bestellnummer", "webcode", "organisationseinheit", "fachbereich", "sachgebiet", "veroeffentlichungsstatus", "bildnachweis", "ueberschriften_mit_nummerierung"]
+    dguv_hint_level: Optional[StrictStr]
+    dguv_hint_type: Optional[StrictStr]
+    dguv_hint_title: Optional[StrictStr]
+    dguv_hint_text: Optional[StrictStr]
+    __properties: ClassVar[List[str]] = ["xml_lang", "journal_id", "journal_title", "journal_subtitle", "issn", "publisher_name", "publisher_institution", "publisher_addr_line", "publisher_postal_code", "publisher_city", "publisher_phone", "publisher_email", "publisher_uri", "article_id", "title", "article_subtitle", "author_surname", "co_author_surname", "co_author_aff", "self_uri", "article_categories", "related_articles_translations_map", "related_articles_map", "pub_date_ausgabedatum", "pub_date_aktualisierte_fassung", "history_initial_publication", "history_correction", "history_latest_version", "copyright_statement", "copyright_holder", "abstract_short_title", "abstract_short", "abstract_summary_title", "abstract_summary", "subjects", "beschreibender_typ", "bisherige_bestellnummer", "webcode", "organisationseinheit", "fachbereich", "sachgebiet", "veroeffentlichungsstatus", "bildnachweis", "ueberschriften_mit_nummerierung", "dguv_hint_level", "dguv_hint_type", "dguv_hint_title", "dguv_hint_text"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -324,6 +328,26 @@ class Front(BaseModel):
         if self.ueberschriften_mit_nummerierung is None and "ueberschriften_mit_nummerierung" in self.model_fields_set:
             _dict['ueberschriften_mit_nummerierung'] = None
 
+        # set to None if dguv_hint_level (nullable) is None
+        # and model_fields_set contains the field
+        if self.dguv_hint_level is None and "dguv_hint_level" in self.model_fields_set:
+            _dict['dguv_hint_level'] = None
+
+        # set to None if dguv_hint_type (nullable) is None
+        # and model_fields_set contains the field
+        if self.dguv_hint_type is None and "dguv_hint_type" in self.model_fields_set:
+            _dict['dguv_hint_type'] = None
+
+        # set to None if dguv_hint_title (nullable) is None
+        # and model_fields_set contains the field
+        if self.dguv_hint_title is None and "dguv_hint_title" in self.model_fields_set:
+            _dict['dguv_hint_title'] = None
+
+        # set to None if dguv_hint_text (nullable) is None
+        # and model_fields_set contains the field
+        if self.dguv_hint_text is None and "dguv_hint_text" in self.model_fields_set:
+            _dict['dguv_hint_text'] = None
+
         return _dict
 
     @classmethod
@@ -379,7 +403,11 @@ class Front(BaseModel):
             "sachgebiet": obj.get("sachgebiet"),
             "veroeffentlichungsstatus": obj.get("veroeffentlichungsstatus"),
             "bildnachweis": obj.get("bildnachweis"),
-            "ueberschriften_mit_nummerierung": obj.get("ueberschriften_mit_nummerierung")
+            "ueberschriften_mit_nummerierung": obj.get("ueberschriften_mit_nummerierung"),
+            "dguv_hint_level": obj.get("dguv_hint_level"),
+            "dguv_hint_type": obj.get("dguv_hint_type"),
+            "dguv_hint_title": obj.get("dguv_hint_title"),
+            "dguv_hint_text": obj.get("dguv_hint_text")
         })
         return _obj
 

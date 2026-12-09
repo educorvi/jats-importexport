@@ -18,6 +18,7 @@ class APIConfig:
     API_KEY: str | None = os.environ.get("API_KEY") or None
     API_KEY_MANAGER_URL: str | None = os.environ.get("API_KEY_MANAGER_URL") or None
     API_KEY_MANAGER_API_ID: str | None = os.environ.get("API_KEY_MANAGER_API_ID") or None
+    API_KEY_MANAGER_API_ID_EXTERNAL: str | None = os.environ.get("API_KEY_MANAGER_API_ID_EXTERNAL") or None
     LIST_BATCH_SIZE: int = int(os.environ.get("API_LIST_BATCH_SIZE", 200))
     API_TITLE: str = "JATS Import/Export API"
     API_DESCRIPTION: str = (
@@ -35,7 +36,6 @@ if os.environ.get("REDIS_HOST") is not None:
 class StorageConfig:
     STORAGE_ADAPTER: str = os.environ.get("STORAGE_ADAPTER", "plone")
     CONTAINER: str = os.environ.get("STORAGE_CONTAINER", "jats-file")
-    ASSETS_CONTAINER: str = os.environ.get("ASSETS_STORAGE_CONTAINER", "jats-assets")
     # Maximum number of files allowed in the uploaded ZIP archive
     MAX_ZIP_FILE_COUNT: int = int(os.environ.get("MAX_ZIP_FILE_COUNT", 10000))
     # Maximum total uncompressed size of the uploaded ZIP archive (default: 512 MB)

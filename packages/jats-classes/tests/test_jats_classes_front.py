@@ -130,6 +130,10 @@ def _check_complete_front_xml(xml_element: etree._Element):
     assert xml_element.findtext("article-meta/custom-meta-group/custom-meta[meta-name='Status']/meta-value") == "veröffentlicht"
     assert xml_element.findtext("article-meta/custom-meta-group/custom-meta[meta-name='Bildnachweis']/meta-value") == "Beispielbildnachweis"
     assert xml_element.findtext("article-meta/custom-meta-group/custom-meta[meta-name='Überschriften mit Nummerierung']/meta-value") == "ja"
+    assert xml_element.findtext("article-meta/custom-meta-group/custom-meta[meta-name='dguv-hint-level']/meta-value") == "warning"
+    assert xml_element.findtext("article-meta/custom-meta-group/custom-meta[meta-name='dguv-hint-type']/meta-value") == "copyright"
+    assert xml_element.findtext("article-meta/custom-meta-group/custom-meta[meta-name='dguv-hint-title']/meta-value") == "Hinweis zum Urheberrecht"
+    assert xml_element.findtext("article-meta/custom-meta-group/custom-meta[meta-name='dguv-hint-text']/meta-value") == "Einzelne Bilder dieser Publikation können aus urheberrechtlichen Gründen nicht angezeigt werden."
 
 
 # --------------------------------------------------

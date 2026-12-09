@@ -89,6 +89,10 @@ _COMPLETE_FRONT = f"""<journal-meta>
         <custom-meta><meta-name>Status</meta-name><meta-value>veröffentlicht</meta-value></custom-meta>
         <custom-meta><meta-name>Bildnachweis</meta-name><meta-value>Beispielbildnachweis</meta-value></custom-meta>
         <custom-meta><meta-name>Überschriften mit Nummerierung</meta-name><meta-value>ja</meta-value></custom-meta>
+        <custom-meta><meta-name>dguv-hint-level</meta-name><meta-value>warning</meta-value></custom-meta>
+        <custom-meta><meta-name>dguv-hint-type</meta-name><meta-value>copyright</meta-value></custom-meta>
+        <custom-meta><meta-name>dguv-hint-title</meta-name><meta-value>Hinweis zum Urheberrecht</meta-value></custom-meta>
+        <custom-meta><meta-name>dguv-hint-text</meta-name><meta-value>Einzelne Bilder dieser Publikation können aus urheberrechtlichen Gründen nicht angezeigt werden.</meta-value></custom-meta>
     </custom-meta-group>
 </article-meta>"""
 
@@ -172,6 +176,10 @@ FRONT_DICT = {
     "veroeffentlichungsstatus": "veröffentlicht",
     "bildnachweis": "Beispielbildnachweis",
     "ueberschriften_mit_nummerierung": True,
+    "dguv_hint_level": "warning",
+    "dguv_hint_type": "copyright",
+    "dguv_hint_title": "Hinweis zum Urheberrecht",
+    "dguv_hint_text": "Einzelne Bilder dieser Publikation können aus urheberrechtlichen Gründen nicht angezeigt werden.",
     "related_articles_translations": ["p345"],
     "related_articles": ["p234"],
 }
