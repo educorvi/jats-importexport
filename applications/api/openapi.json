@@ -3,7 +3,7 @@
   "info": {
     "title": "JATS Import/Export API",
     "description": "An API for uploading JATS documents, importing them to different storage backends (e.g. Plone), and converting them to various formats.",
-    "version": "1.0.0a62"
+    "version": "1.0.0a63"
   },
   "paths": {
     "/": {
@@ -3152,6 +3152,50 @@
               }
             ],
             "title": "Ueberschriften Mit Nummerierung"
+          },
+          "dguv_hint_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dguv Hint Level"
+          },
+          "dguv_hint_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dguv Hint Type"
+          },
+          "dguv_hint_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dguv Hint Title"
+          },
+          "dguv_hint_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dguv Hint Text"
           }
         },
         "type": "object",
@@ -3199,7 +3243,11 @@
           "sachgebiet",
           "veroeffentlichungsstatus",
           "bildnachweis",
-          "ueberschriften_mit_nummerierung"
+          "ueberschriften_mit_nummerierung",
+          "dguv_hint_level",
+          "dguv_hint_type",
+          "dguv_hint_title",
+          "dguv_hint_text"
         ],
         "title": "Front",
         "description": "Represents a JATS <front> element containing article metadata."

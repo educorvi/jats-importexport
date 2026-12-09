@@ -173,7 +173,7 @@ def upload_command(
 
 
 JOURNAL_TITLE_DIRECTORY_MAP = {
-    "Muster-DGUV Vorschrift": "vorschriften",
+    "DGUV Vorschrift": "vorschriften",
     "DGUV Information": "informationen",
     "DGUV Regel": "regeln",
     "DGUV Grundsatz": "grundsaetze",
