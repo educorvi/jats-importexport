@@ -10,7 +10,12 @@
         <xsl:choose>
             <xsl:when test="normalize-space(string(label)) or normalize-space(string(title))">
                 <xsl:element name="{$heading-tag}">
-                    <xsl:attribute name="class">title</xsl:attribute>
+                    <xsl:attribute name="class">
+                        <xsl:text>title</xsl:text>
+                        <xsl:if test="title/*[(self::graphic or self::inline-graphic) and @specific-use='image-size:icon']">
+                            <xsl:text> title--has-icon</xsl:text>
+                        </xsl:if>
+                    </xsl:attribute>
                     <xsl:if test="normalize-space(string(label))">
                         <span class="label">
                             <xsl:apply-templates select="label/node()"/>

@@ -173,6 +173,29 @@ def test_html_exporter_lists_toc_sections_without_sec_type_and_named_content_tit
     assert entry.get_text() == "Scope"
 
 
+def test_html_exporter_drops_nested_graphics_from_toc_titles():
+    xml = etree.fromstring(
+        b"""<article xmlns:xlink="http://www.w3.org/1999/xlink">
+            <front/>
+            <body>
+                <sec id="scope">
+                    <title>Before <bold>nested <inline-graphic xlink:href="inline.png">
+                        <alt-text>inline graphic alt text</alt-text>
+                    </inline-graphic> text</bold><italic> after</italic></title>
+                </sec>
+            </body>
+        </article>"""
+    )
+
+    soup = BeautifulSoup(str(HtmlExporter().transform(xml)), "html.parser")
+    entry = soup.select_one(".article-toc a[href='#scope']")
+
+    assert entry is not None
+    assert entry.get_text(" ", strip=True) == "Before nested  text after"
+    assert "graphic alt text" not in entry.get_text()
+    assert entry.find(["img", "graphic", "inline-graphic"]) is None
+
+
 def test_html_exporter_styles_glossary_titles_like_section_titles():
     xml = etree.fromstring(
         b"""<article>

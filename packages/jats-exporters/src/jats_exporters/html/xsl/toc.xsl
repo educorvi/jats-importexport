@@ -15,7 +15,7 @@
             </p>
             <xsl:call-template name="toc-sections">
                 <xsl:with-param name="sections"
-                                select="//body/sec[title[normalize-space(string(.))] and not(@sec-type = '_4octextparaPrologZwischenueberschrift')] |
+                                select="//body/sec[title[normalize-space(string(.))] and not(@sec-type = '_4octextparaPrologZwischenueberschrift') and not(@sec-type = '_4octextparaUeberschrift3BR') and not(@sec-type = '_4octextparaUeberschrift4BR')] |
                                     //back/app-group[title[normalize-space(string(.))]] |
                                     //back/sec[title[normalize-space(string(.))]] |
                                     //back/app[title[normalize-space(string(.))]] |
@@ -55,11 +55,11 @@
                                 <xsl:text> </xsl:text>
                             </xsl:if>
                             <a href="#{$anchor-id}" class="toc-title">
-                                <xsl:apply-templates select="title/node()"/>
+                                <xsl:apply-templates select="title/node()" mode="toc"/>
                             </a>
                         </span>
                         <xsl:variable name="subsections"
-                                      select="sec[title[normalize-space(string(.))] and not(@sec-type = '_4octextparaPrologZwischenueberschrift')] |
+                                      select="sec[title[normalize-space(string(.))] and not(@sec-type = '_4octextparaPrologZwischenueberschrift') and not(@sec-type = '_4octextparaUeberschrift3BR') and not(@sec-type = '_4octextparaUeberschrift4BR')] |
                                             app[title[normalize-space(string(.))]] |
                                             ref-list[title[normalize-space(string(.))]] |
                                             glossary[title[normalize-space(string(.))]]"/>
@@ -73,6 +73,12 @@
                 </xsl:for-each>
             </ul>
         </xsl:if>
+    </xsl:template>
+
+    <xsl:template match="inline-graphic | fn" mode="toc"/>
+
+    <xsl:template match="xref | ext-link | uri" mode="toc">
+        <xsl:apply-templates select="node()" mode="toc"/>
     </xsl:template>
 
 </xsl:stylesheet>

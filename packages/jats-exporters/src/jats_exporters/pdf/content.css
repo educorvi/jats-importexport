@@ -95,16 +95,16 @@
 }
 
 /* Other titles */
-.article-content .section title.other,
-.article-content .section title.other * {
+.article-content .section .title.other,
+.article-content .section .title.other * {
   margin: var(--space-l) 0 var(--space-sm);
   font: var(--font-h4);
   color: var(--dguv-text);
 }
 
 /* Other labels */
-.article-content .section label.other,
-.article-content .section label.other * {
+.article-content .section .label.other,
+.article-content .section .label.other * {
   font: var(--font-h5);
   color: var(--dguv-text);
 }
@@ -131,6 +131,14 @@
   padding: var(--space-s) var(--space-m);
 }
 
+/* ========= No margin on images in titles ========== */
+
+.article-content .section .title img,
+.article-content p[data-content-type=_1UnterUeberschrift] img,
+.article-content .section .title.other img {
+  margin: 0;
+}
+
 /* =================================================== */
 /* =================== Boxed text ==================== */
 /* =================================================== */
@@ -154,21 +162,31 @@
   font: var(--font-l-bold);
 }
 
-.article-content .boxed-text--has-icon {
+.article-content .boxed-text--has-icon,
+.article-content .section[data-sec-type=_4octextparaUeberschrift3BR] .title--has-icon,
+.article-content .section[data-sec-type=_4octextparaUeberschrift4BR] .title--has-icon {
   position: relative;
-  margin-top: calc(var(--space-l) + 0.5 * 5%);
+  margin-top: calc(var(--space-l) + 0.5 * 5%) !important;
 }
 
-.article-content .boxed-text--has-icon > .caption > .title > img.image-size-icon:first-child {
+.article-content .boxed-text--has-icon > .caption > .title > img.image-size-icon:first-child,
+.article-content .section[data-sec-type=_4octextparaUeberschrift3BR] .title--has-icon > img.image-size-icon:first-child,
+.article-content .section[data-sec-type=_4octextparaUeberschrift4BR] .title--has-icon > img.image-size-icon:first-child {
   position: absolute;
   left: var(--space-m);
   top: 0;
   transform: translateY(-50%);
   z-index: 2;
+  margin: 0;
 }
 
 .article-content .boxed-text--has-icon > .caption > .title {
-  padding-left: calc(2 * var(--space-m) + 5% - var(--space-m));
+  padding-left: calc(2 * var(--space-m) + 5% - var(--space-m)) !important;
+}
+
+.article-content .section[data-sec-type=_4octextparaUeberschrift3BR] .title--has-icon,
+.article-content .section[data-sec-type=_4octextparaUeberschrift4BR] .title--has-icon {
+  padding-left: calc(var(--space-m) + 2 * var(--space-m) + 5% - var(--space-m)) !important;
 }
 
 /* ============= Default - oct_ext_Blau ============== */
