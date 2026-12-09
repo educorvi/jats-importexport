@@ -26,7 +26,7 @@ class APIConfig:
         " (e.g. Plone), and converting them to various formats."
     )
     LOG_LEVEL: str = os.environ.get("API_LOG_LEVEL", "INFO")
-    API_VERSION: str = "1.0.0a63"
+    API_VERSION: str = "1.0.0a64"
 
 
 if os.environ.get("REDIS_HOST") is not None:
