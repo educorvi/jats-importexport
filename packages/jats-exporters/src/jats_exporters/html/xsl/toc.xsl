@@ -55,7 +55,7 @@
                                 <xsl:text> </xsl:text>
                             </xsl:if>
                             <a href="#{$anchor-id}" class="toc-title">
-                                <xsl:apply-templates select="title/node()"/>
+                                <xsl:apply-templates select="title/node()" mode="toc"/>
                             </a>
                         </span>
                         <xsl:variable name="subsections"
@@ -73,6 +73,12 @@
                 </xsl:for-each>
             </ul>
         </xsl:if>
+    </xsl:template>
+
+    <xsl:template match="inline-graphic | fn" mode="toc"/>
+
+    <xsl:template match="xref | ext-link | uri" mode="toc">
+        <xsl:apply-templates select="node()" mode="toc"/>
     </xsl:template>
 
 </xsl:stylesheet>
