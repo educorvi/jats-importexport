@@ -49,6 +49,10 @@ def test_jats_constructors():
                 veroeffentlichungsstatus=None,
                 bildnachweis=None,
                 ueberschriften_mit_nummerierung=False,
+                dguv_hint_level=None,
+                dguv_hint_type=None,
+                dguv_hint_title=None,
+                dguv_hint_text=None
             )
     body = Body(sections=[section])
     back = Back(sections=[appendix_group])

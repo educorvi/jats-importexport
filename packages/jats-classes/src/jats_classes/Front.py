@@ -166,6 +166,16 @@ class Front(JATSClassInterface):
     # JATS: meta-name > "Überschriften mit Nummerierung"
     ueberschriften_mit_nummerierung: bool | None
 
+    # DGUV Hint
+    # JATS: meta-name > "dguv-hint-level"
+    dguv_hint_level: str | None
+    # JATS: meta-name > "dguv-hint-type"
+    dguv_hint_type: str | None
+    # JATS: meta-name > "dguv-hint-title"
+    dguv_hint_title: str | None
+    # JATS: meta-name > "dguv-hint-text"
+    dguv_hint_text: str | None
+
     @classmethod
     def from_xml_element(cls, element: etree._Element, xml_lang: str = "de") -> Front:
         """Construct a Front instance from an lxml element representing a JATS <front>.
@@ -261,6 +271,10 @@ class Front(JATSClassInterface):
         ueberschriften_mit_nummerierung = (
             _ueberschriften_mit_nummerierung_str is not None and _ueberschriften_mit_nummerierung_str.lower() == "ja"
         )
+        dguv_hint_level = _custom_meta_dict.get("dguv-hint-level")
+        dguv_hint_type = _custom_meta_dict.get("dguv-hint-type")
+        dguv_hint_title = _custom_meta_dict.get("dguv-hint-title")
+        dguv_hint_text = _custom_meta_dict.get("dguv-hint-text")
 
         return cls(
             xml_lang=xml_lang,
@@ -307,6 +321,10 @@ class Front(JATSClassInterface):
             veroeffentlichungsstatus=veroeffentlichungsstatus,
             bildnachweis=bildnachweis,
             ueberschriften_mit_nummerierung=ueberschriften_mit_nummerierung,
+            dguv_hint_level=dguv_hint_level,
+            dguv_hint_type=dguv_hint_type,
+            dguv_hint_title=dguv_hint_title,
+            dguv_hint_text=dguv_hint_text,
         )
 
     # fmt: off
@@ -444,6 +462,22 @@ class Front(JATSClassInterface):
                         _create_tag("meta-name", text="Überschriften mit Nummerierung"),
                         _create_tag("meta-value", text="ja" if self.ueberschriften_mit_nummerierung else "nein"),
                     ]),
+                    _create_tag("custom-meta", children=[
+                        _create_tag("meta-name", text="dguv-hint-level"),
+                        _create_tag("meta-value", text=self.dguv_hint_level),
+                    ]),
+                    _create_tag("custom-meta", children=[
+                        _create_tag("meta-name", text="dguv-hint-type"),
+                        _create_tag("meta-value", text=self.dguv_hint_type),
+                    ]),
+                    _create_tag("custom-meta", children=[
+                        _create_tag("meta-name", text="dguv-hint-title"),
+                        _create_tag("meta-value", text=self.dguv_hint_title),
+                    ]),
+                    _create_tag("custom-meta", children=[
+                        _create_tag("meta-name", text="dguv-hint-text"),
+                        _create_tag("meta-value", text=self.dguv_hint_text),
+                    ]),
                 ]),
             ]),
         ])
@@ -498,6 +532,10 @@ class Front(JATSClassInterface):
             veroeffentlichungsstatus=None,
             bildnachweis=None,
             ueberschriften_mit_nummerierung=False,
+            dguv_hint_level=None,
+            dguv_hint_type=None,
+            dguv_hint_title=None,
+            dguv_hint_text=None,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -646,6 +684,14 @@ class Front(JATSClassInterface):
             bool,
         ):
             front.ueberschriften_mit_nummerierung = ueberschriften_mit_nummerierung
+        if isinstance((dguv_hint_level := data.get("dguv_hint_level")), str):
+            front.dguv_hint_level = dguv_hint_level
+        if isinstance((dguv_hint_type := data.get("dguv_hint_type")), str):
+            front.dguv_hint_type = dguv_hint_type
+        if isinstance((dguv_hint_title := data.get("dguv_hint_title")), str):
+            front.dguv_hint_title = dguv_hint_title
+        if isinstance((dguv_hint_text := data.get("dguv_hint_text")), str):
+            front.dguv_hint_text = dguv_hint_text
 
         return front
 

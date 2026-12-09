@@ -50,6 +50,10 @@ Name | Type | Description | Notes
 **veroeffentlichungsstatus** | **str** |  | 
 **bildnachweis** | **str** |  | 
 **ueberschriften_mit_nummerierung** | **bool** |  | 
+**dguv_hint_level** | **str** |  | 
+**dguv_hint_type** | **str** |  | 
+**dguv_hint_title** | **str** |  | 
+**dguv_hint_text** | **str** |  | 
 
 ## Example
 
