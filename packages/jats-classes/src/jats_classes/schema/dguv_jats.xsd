@@ -3372,6 +3372,7 @@
         <xsd:element ref="ext-link"/>
         <xsd:element ref="uri"/>
         <xsd:element ref="inline-formula"/>
+        <xsd:element ref="inline-graphic"/>
         <xsd:group ref="emphasis.class"/>
         <xsd:group ref="phrase-content.class"/>
         <xsd:group ref="subsup.class"/>
@@ -4051,10 +4052,10 @@
     </xsd:annotation>
 
     <xsd:complexType>
-      <xsd:choice minOccurs="0" maxOccurs="unbounded">
-        <xsd:element ref="alt-text"/>
-        <xsd:element ref="permissions"/>
-      </xsd:choice>
+      <xsd:sequence>
+        <xsd:element ref="alt-text" minOccurs="0" maxOccurs="1"/>
+        <xsd:element ref="permissions" minOccurs="0" maxOccurs="1"/>
+      </xsd:sequence>
       <xsd:attribute name="id" use="optional" type="xsd:ID"/>
       <xsd:attribute name="content-type" use="optional" type="xsd:string"/>
       <xsd:attributeGroup ref="orientationPosition"/>
@@ -4101,9 +4102,8 @@
     </xsd:annotation>
 
     <xsd:complexType>
-      <xsd:choice>
-        <xsd:element ref="alt-text" minOccurs="1"/>
-        <xsd:element ref="permissions" minOccurs="1"/>
+      <xsd:choice minOccurs="0" maxOccurs="1">
+        <xsd:element ref="alt-text"/>
       </xsd:choice>      
       <xsd:attribute name="content-type" use="optional" type="xsd:string"/>
       <xsd:attribute name="id" use="optional" type="xsd:ID"/>
@@ -4220,10 +4220,10 @@
     </xsd:annotation>
 
     <xsd:complexType>
-      <xsd:choice>
-        <xsd:element ref="p"/>
-        <xsd:element ref="title"/>
-      </xsd:choice>
+      <xsd:sequence>
+        <xsd:element ref="title" minOccurs="0" maxOccurs="1"/>
+        <xsd:element ref="p" minOccurs="0" maxOccurs="unbounded"/>
+      </xsd:sequence>
       <xsd:attribute name="content-type" use="optional" type="xsd:string"/>
       <xsd:attribute name="id" use="optional" type="xsd:ID"/>
       <xsd:attribute name="specific-use" use="optional" type="xsd:string"/>
