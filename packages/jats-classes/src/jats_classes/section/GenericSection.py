@@ -205,8 +205,21 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
     ) -> None:
         self._replace_media_links_in_content(replaced_links, media_link_conversion, media_downloader)
+        self._replace_media_links_in_label_title_raw(replaced_links, media_link_conversion, media_downloader)
         for section in self.sections:
             section._replace_media_links(replaced_links, media_link_conversion, media_downloader)
+
+    def _replace_media_links_in_label_title_raw(
+        self,
+        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]],
+        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
+    ) -> None:
+        updated_label_title_raw = self._replace_media_links_in_raw_xml(
+            self.label_title_raw, replaced_links, media_link_conversion, media_downloader, "label/title"
+        )
+        if updated_label_title_raw is not None:
+            self.label_title_raw = updated_label_title_raw
 
     def _replace_media_links_in_content(
         self,
@@ -214,26 +227,39 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
         media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
     ) -> None:
-        """Replace the media links in the section's content using the provided conversion function.
-        If a media_downloader is provided, it will be used to download the media content for the given links.
-
-        The content is parsed as XML and only the elements of ``ASSET_ELEMENT_TAGS`` are taken into
-        account, so hrefs of link elements (``ext-link``, ``uri``, ``related-article``, ...) — which
-        may reference other articles of the same Plone site — are not mistaken for assets.
-        """
         if not self.content_raw:
             return
 
+        updated_content = self._replace_media_links_in_raw_xml(
+            self.content_raw, replaced_links, media_link_conversion, media_downloader, "content"
+        )
+        if updated_content is not None:
+            self.content_raw = updated_content
+
+    def _replace_media_links_in_raw_xml(
+        self,
+        raw_xml: str,
+        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]],
+        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        media_downloader: Callable[[str], tuple[bytes, str]] | None,
+        location: str,
+    ) -> str | None:
+        """Replace media links in a raw XML fragment using the provided conversion function.
+        If a media_downloader is provided, it will be used to download the media content for the given links.
+
+        Only elements of ``ASSET_ELEMENT_TAGS`` are considered, so hrefs of link elements
+        (``ext-link``, ``uri``, ``related-article``, ...) are not mistaken for assets.
+        """
         try:
             root = etree.fromstring(
-                f"<root>{self.content_raw}</root>",
+                f"<root>{raw_xml}</root>",
                 parser=etree.XMLParser(recover=True, resolve_entities=False),
             )
         except etree.XMLSyntaxError as e:
-            logger.warning(f"Could not parse content to replace media links: {e}")
-            return
+            logger.warning(f"Could not parse {location} XML to replace media links: {e}")
+            return None
         if root is None:
-            return
+            return None
 
         for element in root.iter(tag=etree.Element):
             tag = etree.QName(element).localname.lower() if isinstance(element.tag, str) else ""
@@ -260,7 +286,6 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
 
                 element.set(attr, new_href)
 
-        new_content = (root.text or "") + "".join(
+        return (root.text or "") + "".join(
             [etree.tostring(child, encoding="unicode", with_tail=True, pretty_print=True) for child in root]
         )
-        self.content_raw = new_content

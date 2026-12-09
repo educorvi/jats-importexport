@@ -155,6 +155,32 @@ def test_section_title_resolves_named_content_but_drops_other_tags():
 	assert "Bold" not in sec_bold.title
 
 
+def test_replace_media_links_in_label_title_raw():
+	section = Section(
+		sec_type=None,
+		label_title_raw=(
+			'<label><graphic xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="media.png"/></label>'
+			"<title>Section title</title>"
+		),
+		content_raw=None,
+		section_id=None,
+		sections=[],
+	)
+	converted_urls = []
+
+	def convert_media_link(url, _media):
+		converted_urls.append(url)
+		return f"converted/{url}"
+
+	section.replace_media_links(convert_media_link)
+
+	root = etree.fromstring(f"<root>{section.label_title_raw}</root>")
+	graphic = root.find(".//graphic")
+	assert graphic is not None
+	assert graphic.get("{http://www.w3.org/1999/xlink}href") == "converted/media.png"
+	assert converted_urls == ["media.png"]
+
+
 def test_body_moves_stray_content_into_leading_section():
 	body_elem = etree.fromstring(f"<body>{BODY_WITH_STRAY_CONTENT}</body>")
 	body = Body.from_xml_element(body_elem)
