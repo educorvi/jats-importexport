@@ -26,7 +26,6 @@ XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace"
 MAX_ZIP_FILE_COUNT = StorageConfig.MAX_ZIP_FILE_COUNT
 MAX_ZIP_UNCOMPRESSED_SIZE = StorageConfig.MAX_ZIP_UNCOMPRESSED_SIZE
 CONTAINER = StorageConfig.CONTAINER
-ASSETS_CONTAINER = StorageConfig.ASSETS_CONTAINER
 
 logger = logging.getLogger(__name__)
 
