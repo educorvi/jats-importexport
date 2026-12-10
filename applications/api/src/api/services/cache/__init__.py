@@ -3,6 +3,7 @@ import logging
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface
 from api.services.cache.InMemoryCache import InMemoryCache
+from api.services.cache.PloneFilecache import PloneFilecache
 from api.services.cache.ValKeyCache import ValKeyCache
 
 logger = logging.getLogger(__name__)
@@ -16,8 +17,13 @@ def __create_cache(cache_id: int, cache_name: str) -> CacheInterface:
         case "inmemory":
             logger.info(f"Using InMemory cache implementation for cache {cache_id}")
             return InMemoryCache(cache_id, cache_name)
+        case "plone_filecache":
+            logger.info(f"Using PloneFilecache cache implementation for cache {cache_id}")
+            return PloneFilecache(cache_id, cache_name)
         case _:
-            raise ValueError("Invalid cache implementation. Supported options: inmemory, valkey")
+            raise ValueError(
+                f'Invalid cache implementation "{StorageConfig.CACHE_IMPLEMENTATION}". Supported options: inmemory, valkey, plone_filecache'  # noqa: E501
+            )
 
 
 async def init_caches():

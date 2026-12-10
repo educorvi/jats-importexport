@@ -1,0 +1,140 @@
+import asyncio
+import base64
+import hashlib
+import json
+import logging
+import mimetypes
+from email.message import Message
+
+import httpx
+
+from api.config import StorageConfig
+from api.services.cache.CacheInterface import CacheInterface, CacheStatus, ExportType
+
+logger = logging.getLogger(__name__)
+
+
+def _get_cache_key(path: str, export_type: ExportType, sub_path: str = "") -> str:
+    key = json.dumps([path, export_type.value, sub_path]).encode("utf-8")
+    return f"cache-{hashlib.sha256(key).hexdigest()}"
+
+
+class PloneFilecache(CacheInterface):
+    user: str
+    password: str
+    path: str
+    base_url: str
+    full_url: str
+    implementation_name: str = "plone_filecache"
+    httpx_client: httpx.Client
+
+    async def init(self):
+        if (
+            StorageConfig.PLONE_FILECACHE_USER is None
+            or StorageConfig.PLONE_FILECACHE_PASSWORD is None
+            or StorageConfig.PLONE_FILECACHE_PATH is None
+            or StorageConfig.PLONE_FILECACHE_BASE_URL is None
+        ):
+            raise ValueError("PloneFilecache configuration is incomplete")
+
+        self.user = StorageConfig.PLONE_FILECACHE_USER
+        self.password = StorageConfig.PLONE_FILECACHE_PASSWORD
+        self.path = StorageConfig.PLONE_FILECACHE_PATH.strip("/")
+        self.base_url = StorageConfig.PLONE_FILECACHE_BASE_URL.rstrip("/")
+        parent_url = f"{self.base_url}/{self.path}" if self.path else self.base_url
+        self.full_url = f"{parent_url}/{self.cache_name}/"
+
+        self.httpx_client = httpx.Client(
+            timeout=60,
+            auth=(self.user, self.password),
+            headers={"Accept": "application/json", "X-UVNXS-Suppress-Cache-Invalidation": "1"},
+            base_url=self.base_url,
+        )
+
+        response = self.httpx_client.get(self.full_url, params={"include_items": "false"})
+        if response.status_code == httpx.codes.NOT_FOUND:
+            response = self.httpx_client.post(
+                parent_url,
+                json={"@type": "Folder", "id": self.cache_name, "title": self.cache_name},
+            )
+        response.raise_for_status()
+
+    async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
+        response = await self._download(_get_cache_key(path, export_type, sub_path), "text/plain")
+        return None if response is None else response.content.decode("ascii")
+
+    async def _get_file(self, path: str, export_type: ExportType, sub_path: str = "") -> tuple[bytes, str] | None:
+        response = await self._download(_get_cache_key(path, export_type, sub_path), "*/*")
+        if response is None:
+            return None
+
+        if response.headers.get("Content-Type", "").split(";", 1)[0] == "text/plain":
+            # Older binary entries were stored as JSON in a text file.
+            data = response.json()
+            return base64.b64decode(data["content"]), data["filename"]
+
+        disposition = Message()
+        disposition["Content-Disposition"] = response.headers.get("Content-Disposition", "")
+        filename = disposition.get_filename()
+        if filename is None:
+            raise ValueError("Plone cache download is missing its filename")
+        return response.content, filename
+
+    async def _download(self, plone_id: str, accept: str) -> httpx.Response | None:
+        response = await asyncio.to_thread(
+            self.httpx_client.get,
+            f"{self.full_url}{plone_id}/@@download/file",
+            headers={"Accept": accept},
+        )
+        if response.status_code == httpx.codes.NOT_FOUND:
+            return None
+        response.raise_for_status()
+        return response
+
+    async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
+        plone_id = _get_cache_key(path, export_type, sub_path)
+        await self._store_file(plone_id, value.encode("ascii"), f"{plone_id}.txt", "text/plain")
+
+    async def _set_file(
+        self, path: str, export_type: ExportType, content: bytes, filename: str, sub_path: str = ""
+    ) -> None:
+        plone_id = _get_cache_key(path, export_type, sub_path)
+        content_type, _ = mimetypes.guess_type(filename)
+        await self._store_file(plone_id, content, filename, content_type or "application/octet-stream")
+
+    async def _store_file(self, plone_id: str, content: bytes, filename: str, content_type: str) -> None:
+        file_url = f"{self.full_url}{plone_id}"
+        payload = {
+            "file": {
+                "data": base64.b64encode(content).decode("ascii"),
+                "encoding": "base64",
+                "filename": filename,
+                "content-type": content_type,
+            },
+        }
+        response = await asyncio.to_thread(self.httpx_client.patch, file_url, json=payload)
+        if response.status_code != httpx.codes.NOT_FOUND:
+            response.raise_for_status()
+            return
+
+        response = await asyncio.to_thread(
+            self.httpx_client.post,
+            self.full_url,
+            json={"@type": "File", "id": plone_id, "title": plone_id, **payload},
+        )
+        if response.status_code in (httpx.codes.BAD_REQUEST, httpx.codes.CONFLICT):
+            # Another writer may have created the file after the initial PATCH.
+            update = await asyncio.to_thread(self.httpx_client.patch, file_url, json=payload)
+            if update.status_code != httpx.codes.NOT_FOUND:
+                update.raise_for_status()
+                return
+        response.raise_for_status()
+
+    async def _delete(self, path: str, export_type: ExportType | None) -> None:
+        pass
+
+    async def _delete_all(self) -> None:
+        pass
+
+    async def get_cache_status(self) -> CacheStatus:
+        return CacheStatus(implementation=self.implementation_name, items_in_cache=-1)

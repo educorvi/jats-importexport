@@ -71,16 +71,40 @@ class CacheInterface(abc.ABC):
         EXPORT_CACHE_REQUESTS.labels(type=export_type.value, result=result, cache=self.cache_name).inc()
         return data
 
+    async def get_file(self, path: str, export_type: ExportType, sub_path: str = "") -> tuple[bytes, str] | None:
+        data = await self._get_file(self.__clean_path(path), export_type, self.__clean_path(sub_path))
+        result = "hit" if data is not None else "miss"
+        EXPORT_CACHE_REQUESTS.labels(type=export_type.value, result=result, cache=self.cache_name).inc()
+        return data
+
     @abc.abstractmethod
     async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
         raise NotImplementedError
 
+    async def _get_file(self, path: str, export_type: ExportType, sub_path: str = "") -> tuple[bytes, str] | None:
+        value = await self._get(path, export_type, sub_path)
+        if value is None:
+            return None
+        data = json.loads(value)
+        return base64.b64decode(data["content"]), data["filename"]
+
     async def set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
         await self._set(self.__clean_path(path), export_type, value, self.__clean_path(sub_path))
+
+    async def set_file(
+        self, path: str, export_type: ExportType, content: bytes, filename: str, sub_path: str = ""
+    ) -> None:
+        await self._set_file(self.__clean_path(path), export_type, content, filename, self.__clean_path(sub_path))
 
     @abc.abstractmethod
     async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
         raise NotImplementedError
+
+    async def _set_file(
+        self, path: str, export_type: ExportType, content: bytes, filename: str, sub_path: str = ""
+    ) -> None:
+        value = json.dumps({"content": base64.b64encode(content).decode("ascii"), "filename": filename})
+        await self._set(path, export_type, value, sub_path)
 
     async def delete(self, path: str, export_type: ExportType | None) -> None:
         await self._delete(self.__clean_path(path), export_type)
@@ -133,26 +157,16 @@ class CacheInterface(abc.ABC):
         await self.set(path, export_type, md, sub_path)
 
     async def get_pdf(self, path: str, sub_path: str = "") -> tuple[bytes, str] | None:
-        value = await self.get(path, ExportType.PDF, sub_path)
-        if value is None:
-            return None
-        data = json.loads(value)
-        return base64.b64decode(data["content"]), data["filename"]
+        return await self.get_file(path, ExportType.PDF, sub_path)
 
     async def set_pdf(self, path: str, content: bytes, filename: str, sub_path: str = "") -> None:
-        value = json.dumps({"content": base64.b64encode(content).decode("ascii"), "filename": filename})
-        await self.set(path, ExportType.PDF, value, sub_path)
+        await self.set_file(path, ExportType.PDF, content, filename, sub_path)
 
     async def get_zip(self, path: str) -> tuple[bytes, str] | None:
-        value = await self.get(path, ExportType.ZIP)
-        if value is None:
-            return None
-        data = json.loads(value)
-        return base64.b64decode(data["content"]), data["filename"]
+        return await self.get_file(path, ExportType.ZIP)
 
     async def set_zip(self, path: str, content: bytes, filename: str) -> None:
-        value = json.dumps({"content": base64.b64encode(content).decode("ascii"), "filename": filename})
-        await self.set(path, ExportType.ZIP, value)
+        await self.set_file(path, ExportType.ZIP, content, filename)
 
     async def get_metadata(self, path: str) -> Front | None:
         value = await self.get(path, ExportType.METADATA)

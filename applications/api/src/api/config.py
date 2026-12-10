@@ -40,8 +40,12 @@ class StorageConfig:
     MAX_ZIP_FILE_COUNT: int = int(os.environ.get("MAX_ZIP_FILE_COUNT", 10000))
     # Maximum total uncompressed size of the uploaded ZIP archive (default: 512 MB)
     MAX_ZIP_UNCOMPRESSED_SIZE: int = int(os.environ.get("MAX_ZIP_UNCOMPRESSED_SIZE", 512 * 1024 * 1024))
-    # Options: inmemory, valkey
+    # Options: inmemory, valkey, plone_filecache
     CACHE_IMPLEMENTATION: str = os.environ.get("CACHE_IMPLEMENTATION", "inmemory")
+    PLONE_FILECACHE_USER: str | None = os.environ.get("PLONE_FILECACHE_USER")
+    PLONE_FILECACHE_PASSWORD: str | None = os.environ.get("PLONE_FILECACHE_PASSWORD")
+    PLONE_FILECACHE_PATH: str | None = os.environ.get("PLONE_FILECACHE_PATH")
+    PLONE_FILECACHE_BASE_URL: str | None = os.environ.get("PLONE_FILECACHE_BASE_URL")
     VALKEY_HOST: str = os.environ.get("VALKEY_HOST") or os.environ.get("REDIS_HOST", "localhost")
     VALKEY_DB_EXPORT: int = int(os.environ.get("VALKEY_DB_EXPORT", 0))
     VALKEY_DB_EXPORT_STATE: int = int(os.environ.get("VALKEY_DB_EXPORT_STATE", 1))
