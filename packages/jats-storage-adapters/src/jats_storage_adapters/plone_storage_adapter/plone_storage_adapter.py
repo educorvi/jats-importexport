@@ -51,7 +51,7 @@ class PloneStorageAdapter(StorageAdapter):
         self.auth = (username, password)
 
         self.httpx_client = httpx.Client(
-            timeout=15,
+            timeout=60,
             auth=self.auth,
             headers={"Accept": "application/json", "X-UVNXS-Suppress-Cache-Invalidation": "1"},
             base_url=self.base_url,
@@ -84,8 +84,9 @@ class PloneStorageAdapter(StorageAdapter):
         """
         try:
             return PloneUploadService(self.base_url, self.httpx_client).upload_file(file, filename, container, status)
-        except Exception:
-            raise InternalError(f"Error uploading file to {container}")
+        except Exception as e:
+            logger.error(f"Error uploading file to {container}: {e}")
+            raise InternalError(f"Error uploading file to {container}") from e
 
     def create_empty_article(
         self, front: Front, container: str, create_media_container: bool = False
@@ -94,15 +95,17 @@ class PloneStorageAdapter(StorageAdapter):
         try:
             upload_service = PloneUploadService(self.base_url, self.httpx_client)
             return upload_service.create_empty_article(front, container, create_media_container)
-        except Exception:
-            raise InternalError(f"Error creating empty article in {container}")
+        except Exception as e:
+            logger.error(f"Error creating empty article in {container}: {e}")
+            raise InternalError(f"Error creating empty article in {container}") from e
 
     def create_article_content(self, document: JATSDocument, container: str) -> str:
         try:
             upload_service = PloneUploadService(self.base_url, self.httpx_client)
             return upload_service.create_article_content(document.article, container)
-        except Exception:
-            raise InternalError(f"Error creating article content in {container}")
+        except Exception as e:
+            logger.error(f"Error creating article content in {container}: {e}")
+            raise InternalError(f"Error creating article content in {container}") from e
 
     # Download / export related methods
 
@@ -116,6 +119,7 @@ class PloneStorageAdapter(StorageAdapter):
         except ValueError:
             raise
         except Exception as e:
+            logger.error(f"Error retrieving media file {filename} from {path}: {e}")
             raise InternalError(f"Error retrieving media file {filename} from {path}") from e
 
     @overload
@@ -136,10 +140,12 @@ class PloneStorageAdapter(StorageAdapter):
         except HTTPStatusError as e:
             if e.response.status_code == 404 and str(e.request.url) == url:
                 raise PathNotFoundExpection(path) from e
+            logger.error(f"Error fetching article at {url}: {e}")
             raise InternalError(f"Error fetching article at {url}") from e
         except ValueError:
             raise
         except Exception as e:
+            logger.error(f"Error fetching article at {url}: {e}")
             raise InternalError(f"Error fetching article at {url}") from e
 
         return JATSDocument(article=article)
@@ -167,10 +173,12 @@ class PloneStorageAdapter(StorageAdapter):
                     raise PathNotFoundExpection(part_path) from e
                 if str(e.request.url) == article_url:
                     raise PathNotFoundExpection(path) from e
+            logger.error(f"Error fetching article part at {e.request.url}: {e}")
             raise InternalError(f"Error fetching article part at {part_url}") from e
         except ValueError:
             raise
         except Exception as e:
+            logger.error(f"Error fetching article part at {part_url}: {e}")
             raise InternalError(f"Error fetching article part at {part_url}") from e
 
         # Minus 2 because of body / back part and the part itself
@@ -225,10 +233,12 @@ class PloneStorageAdapter(StorageAdapter):
         except HTTPStatusError as e:
             if e.response.status_code == 404 and str(e.request.url) == url:
                 raise PathNotFoundExpection(path) from e
+            logger.error(f"Error deleting article at {url}: {e}")
             raise InternalError(f"Error deleting article at {url}") from e
         except ValueError:
             raise
         except Exception as e:
+            logger.error(f"Error deleting article at {url}: {e}")
             raise InternalError(f"Error deleting article at {url}") from e
 
     # Listing / querying related methods
