@@ -243,6 +243,7 @@ class AvailableStorageAdapters(enum.StrEnum):
     """Enumeration of available storage adapter implementations."""
 
     PLONE = "plone"
+    DISK = "disk"
 
     def create_instance(self) -> StorageAdapter:
         """Factory method to create an instance of the storage adapter."""
@@ -251,6 +252,10 @@ class AvailableStorageAdapters(enum.StrEnum):
                 from . import PloneStorageAdapter
 
                 return PloneStorageAdapter()
+            case AvailableStorageAdapters.DISK:
+                from . import DiskStorageAdapter
+
+                return DiskStorageAdapter()
             case _:
                 raise ValueError(f"Storage adapter '{self.value}' is not supported.")
 

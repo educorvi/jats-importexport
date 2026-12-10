@@ -40,6 +40,14 @@ with open("figure.png", "rb") as f:
     url = adapter.upload_file(f, "vol1/issue2")
 ```
 
+### `DiskStorageAdapter`
+
+Set `STORAGE_ADAPTER=disk` and `DISK_STORAGE_ROOT=/path/to/articles` to select disk storage in the API. Plone is the default. For direct use, construct `DiskStorageAdapter(root="/path/to/articles")`.
+
+Each article directory contains `article.xml` and an optional `media/` directory. Imports return a storage path such as `/journal/article-name` for subsequent exports and deletion. Set `IEH_BASE_URL` and `LINK_SIGNING_KEY` to serve attachments through the signed API media endpoint.
+
+Article listing and webcode lookup scan the XML files. Related articles are resolved from stored webcodes, so the bulk link operation reports zero changes. Publication status stays in the XML.
+
 ## Extending
 
 Implement `StorageAdapter` to support other backends:

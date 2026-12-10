@@ -3,6 +3,7 @@ import io
 import zipfile
 from datetime import datetime
 from unittest.mock import AsyncMock
+from urllib.parse import urlsplit
 
 from jats_storage_adapters.errors import InternalError, PathNotFoundExpection
 
@@ -11,7 +12,9 @@ import pytest
 from api.config import APIConfig
 from api.main import app
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 from jats_classes import Front, JATSClassInterface, JATSDocument
+from lxml import etree
 
 client = TestClient(app)
 
@@ -537,3 +540,29 @@ def test_link_related_articles_requires_auth(mocker, mock_adapter):
 
     response = client.post("/modify/link-related-articles", headers={"X-API-Key": "secret"})
     assert response.status_code == 200
+
+
+async def test_disk_storage_zip_import_export(tmp_path, monkeypatch):
+    monkeypatch.setattr("api.services.common.STORAGE_ADAPTER", "disk")
+    monkeypatch.setenv("DISK_STORAGE_ROOT", str(tmp_path))
+    monkeypatch.setenv("IEH_BASE_URL", "http://testserver")
+    monkeypatch.setattr("jats_storage_adapters.plone_storage_adapter.utils.LINK_SIGNING_KEY", "test")
+    monkeypatch.setattr(APIConfig, "API_KEY", "test-key")
+    monkeypatch.setattr(APIConfig, "API_KEY_MANAGER_URL", None)
+
+    headers = {"X-API-Key": "test-key"}
+    archive = make_zip_bytes({"article.xml": XML_WITH_IMAGE, "images/pic.png": b"image content"})
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver", headers=headers) as api:
+        upload = await api.post("/upload/zip", files={"zip_file": ("article.zip", archive, "application/zip")})
+        assert upload.status_code == 200, upload.text
+        path = upload.json()["urls"][0]
+
+        exported = await api.get("/export/jats", params={"path": path})
+        assert exported.status_code == 200, exported.text
+        root = etree.fromstring(exported.json()["jats"].encode())
+        href = root.find(".//inline-graphic").get("{http://www.w3.org/1999/xlink}href")
+        media_url = urlsplit(href)
+        attachment = await api.get(f"{media_url.path}?{media_url.query}")
+    assert attachment.status_code == 200, attachment.text
+    assert attachment.content == b"image content"
+    assert attachment.headers["content-type"] == "image/png"

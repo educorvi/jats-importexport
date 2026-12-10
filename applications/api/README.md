@@ -93,6 +93,8 @@ All settings are read from environment variables.
 
 Plone-specific environment variables are documented in [`jats-storage-adapters`](../../packages/jats-storage-adapters).
 
+For disk storage, set `STORAGE_ADAPTER=disk` and point `DISK_STORAGE_ROOT` at a writable directory. In Docker, mount a persistent volume at that path (for example, `-v jats-data:/data/jats -e DISK_STORAGE_ROOT=/data/jats`). Configure `IEH_BASE_URL` and a stable `LINK_SIGNING_KEY` for signed attachment URLs.
+
 ## Caching
 
 JATS, HTML, and Markdown exports use the cache backend selected by `CACHE_IMPLEMENTATION`.
