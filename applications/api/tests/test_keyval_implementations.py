@@ -1,6 +1,7 @@
 import pytest
 
-from api.services.keyval_implementations import ExportType, InMemoryCache
+from api.services.cache import InMemoryCache
+from api.services.cache.CacheInterface import ExportType
 
 
 @pytest.fixture

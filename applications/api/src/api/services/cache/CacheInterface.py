@@ -1,16 +1,12 @@
 import abc
 import base64
 import json
-import logging
 from enum import Enum
 from typing import TypedDict
 
 from jats_classes import Front
 from prometheus_client import Counter
 from pydantic import BaseModel, TypeAdapter
-from valkey.asyncio import Valkey
-
-from api.config import StorageConfig
 
 EXPORT_CACHE_REQUESTS = Counter(
     "vur_hub_export_cache_requests_total",
@@ -52,7 +48,7 @@ class CacheStatus(BaseModel):
     items_in_cache: int
 
 
-class CacheImplementation(abc.ABC):
+class CacheInterface(abc.ABC):
     cache_id: int
     cache_name: str
 
@@ -177,139 +173,3 @@ class CacheImplementation(abc.ABC):
     async def set_structure_tree(self, path: str, tree: list[dict]) -> None:
         value = json.dumps(tree)
         await self.set(path, ExportType.STRUCTURE_TREE, value)
-
-
-logger = logging.getLogger(__name__)
-
-
-class InMemoryCache(CacheImplementation):
-    @property
-    def implementation_name(self) -> str:
-        return "InMemory"
-
-    _data: dict[tuple[str, ExportType, str], str]
-    _max_cache_size: int = 100
-
-    async def init(self) -> None:
-        self._data = {}
-
-    async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
-        return self._data.get((path, export_type, sub_path))
-
-    async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = ""):
-        self._data[(path, export_type, sub_path)] = value
-        if len(self._data) > self._max_cache_size:
-            oldest_key = next(iter(self._data))
-            del self._data[oldest_key]
-
-    async def _delete(self, path: str, export_type: ExportType | None):
-        if export_type is None:
-            keys_to_delete = [key for key in self._data if key[0] == path]
-            for key in keys_to_delete:
-                del self._data[key]
-        else:
-            keys_to_delete = [key for key in self._data if key[0] == path and key[1] == export_type]
-            for key in keys_to_delete:
-                del self._data[key]
-
-    async def _delete_all(self) -> None:
-        self._data.clear()
-
-    async def get_cache_status(self) -> CacheStatus:
-        return CacheStatus(implementation=self.implementation_name, items_in_cache=len(self._data))
-
-
-class ValKeyCache(CacheImplementation):
-    client: Valkey
-
-    async def init(self) -> None:
-        self.client = Valkey(host=StorageConfig.VALKEY_HOST, db=self.cache_id, decode_responses=True)
-        await self.client.ping()
-        await self.client.config_set("maxmemory-policy", "allkeys-lru")
-
-    async def close(self) -> None:
-        await self.client.close()
-
-    @staticmethod
-    def __build_key(path: str, export_type: ExportType, sub_path: str = "") -> str:
-        return f"{path}:{export_type}:{sub_path}"
-
-    @staticmethod
-    def __build_key_pattern(path: str, export_type: ExportType) -> str:
-        return f"{path}:{export_type}:*"
-
-    def __check_client(self):
-        if not self.client:
-            raise SystemError("Valkey client is not initialized")
-
-    async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
-        self.__check_client()
-        key = self.__build_key(path, export_type, sub_path)
-        return await self.client.get(key)
-
-    async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
-        self.__check_client()
-        key = self.__build_key(path, export_type, sub_path)
-        await self.client.set(key, value)
-
-    async def _delete(self, path: str, export_type: ExportType | None) -> None:
-        self.__check_client()
-        if export_type is None:
-            for export_type in ExportType:
-                async for key in self.client.scan_iter(self.__build_key_pattern(path, export_type)):
-                    await self.client.delete(key)
-        else:
-            async for key in self.client.scan_iter(self.__build_key_pattern(path, export_type)):
-                await self.client.delete(key)
-
-    async def _delete_all(self) -> None:
-        self.__check_client()
-        await self.client.flushdb(True)
-
-    async def get_cache_status(self) -> CacheStatus:
-        self.__check_client()
-        return CacheStatus(
-            implementation=self.implementation_name,
-            items_in_cache=await self.client.dbsize(),
-        )
-
-    @property
-    def implementation_name(self) -> str:
-        return "ValKey"
-
-
-def __create_cache(cache_id: int, cache_name: str) -> CacheImplementation:
-    match StorageConfig.CACHE_IMPLEMENTATION:
-        case "valkey":
-            logger.info(f"Using ValKey cache implementation for cache {cache_id}")
-            return ValKeyCache(cache_id, cache_name)
-        case "inmemory":
-            logger.info(f"Using InMemory cache implementation for cache {cache_id}")
-            return InMemoryCache(cache_id, cache_name)
-        case _:
-            raise ValueError("Invalid cache implementation. Supported options: inmemory, valkey")
-
-
-async def init_caches():
-    for cache in ALL_CACHES:
-        try:
-            await cache.init()
-        except Exception as e:  # noqa: E722
-            logger.fatal("Cache client init failed:")
-            logger.exception(e)
-            exit(1)
-
-
-async def close_caches():
-    for cache in ALL_CACHES:
-        try:
-            await cache.close()
-        except Exception as e:  # noqa: E722
-            logger.warning("Cache client close failed:")
-            logger.exception(e)
-
-
-EXPORT_CACHE = __create_cache(StorageConfig.VALKEY_DB_EXPORT, "EXPORT_CACHE")
-EXPORT_STATE_CACHE = __create_cache(StorageConfig.VALKEY_DB_EXPORT_STATE, "EXPORT_STATE_CACHE")
-PARTIAL_EXPORT_CACHE = __create_cache(StorageConfig.VALKEY_DB_EXPORT_PARTIAL, "PARTIAL_EXPORT_CACHE")
-ALL_CACHES = [EXPORT_CACHE, EXPORT_STATE_CACHE, PARTIAL_EXPORT_CACHE]
