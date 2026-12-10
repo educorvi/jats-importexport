@@ -5,6 +5,7 @@ import json
 import logging
 import mimetypes
 from email.message import Message
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -14,9 +15,18 @@ from api.services.cache.CacheInterface import CacheInterface, CacheStatus, Expor
 logger = logging.getLogger(__name__)
 
 
+def _get_path_prefix(path: str) -> str:
+    return f"cache-{hashlib.sha256(path.encode('utf-8')).hexdigest()}-"
+
+
 def _get_cache_key(path: str, export_type: ExportType, sub_path: str = "") -> str:
     key = json.dumps([path, export_type.value, sub_path]).encode("utf-8")
-    return f"cache-{hashlib.sha256(key).hexdigest()}"
+    return f"{_get_path_prefix(path)}{hashlib.sha256(key).hexdigest()}"
+
+
+def _get_path_subject(cache_key: str) -> str:
+    _, path_hash, _ = cache_key.split("-", 2)
+    return f"cache-path-{path_hash}"
 
 
 class PloneFilecache(CacheInterface):
@@ -60,6 +70,7 @@ class PloneFilecache(CacheInterface):
         response.raise_for_status()
 
     async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
+        logger.warning("Plone cache is not meant for non-file content. Please use hybrid cache to improve performance.")
         response = await self._download(_get_cache_key(path, export_type, sub_path), "text/plain")
         return None if response is None else response.content.decode("ascii")
 
@@ -67,11 +78,6 @@ class PloneFilecache(CacheInterface):
         response = await self._download(_get_cache_key(path, export_type, sub_path), "*/*")
         if response is None:
             return None
-
-        if response.headers.get("Content-Type", "").split(";", 1)[0] == "text/plain":
-            # Older binary entries were stored as JSON in a text file.
-            data = response.json()
-            return base64.b64decode(data["content"]), data["filename"]
 
         disposition = Message()
         disposition["Content-Disposition"] = response.headers.get("Content-Disposition", "")
@@ -92,6 +98,7 @@ class PloneFilecache(CacheInterface):
         return response
 
     async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
+        logger.warning("Plone cache is not meant for non-file content. Please use hybrid cache to improve performance.")
         plone_id = _get_cache_key(path, export_type, sub_path)
         await self._store_file(plone_id, value.encode("ascii"), f"{plone_id}.txt", "text/plain")
 
@@ -105,6 +112,7 @@ class PloneFilecache(CacheInterface):
     async def _store_file(self, plone_id: str, content: bytes, filename: str, content_type: str) -> None:
         file_url = f"{self.full_url}{plone_id}"
         payload = {
+            "subjects": [_get_path_subject(plone_id)],
             "file": {
                 "data": base64.b64encode(content).decode("ascii"),
                 "encoding": "base64",
@@ -131,10 +139,41 @@ class PloneFilecache(CacheInterface):
         response.raise_for_status()
 
     async def _delete(self, path: str, export_type: ExportType | None) -> None:
-        pass
+        prefix = _get_path_prefix(path)
+        await self._delete_matching(
+            f"{self.full_url}@search",
+            prefix,
+            {"Subject": _get_path_subject(prefix), "portal_type": "File", "path.depth": "1"},
+        )
 
     async def _delete_all(self) -> None:
-        pass
+        await self._delete_matching(self.full_url, "", {})
+
+    async def _delete_matching(self, url: str, prefix: str, query: dict[str, str]) -> None:
+        cache_ids: list[str] = []
+        batch_start = 0
+        while True:
+            response = await asyncio.to_thread(
+                self.httpx_client.get, url, params={**query, "b_start": batch_start, "b_size": 100}
+            )
+            if response.status_code == httpx.codes.NOT_FOUND:
+                return
+            response.raise_for_status()
+            folder = response.json()
+            items = folder["items"]
+            for item in items:
+                plone_id = urlsplit(item["@id"]).path.rstrip("/").rsplit("/", 1)[-1]
+                if plone_id.startswith(prefix):
+                    cache_ids.append(plone_id)
+            if not items or not folder.get("batching", {}).get("next"):
+                break
+            batch_start += len(items)
+
+        for plone_id in cache_ids:
+            response = await asyncio.to_thread(self.httpx_client.delete, f"{self.full_url}{plone_id}")
+            if response.status_code != httpx.codes.NOT_FOUND:
+                response.raise_for_status()
 
     async def get_cache_status(self) -> CacheStatus:
+        # Todo: implement cache size
         return CacheStatus(implementation=self.implementation_name, items_in_cache=-1)
