@@ -52,3 +52,4 @@ class StorageConfig:
     VALKEY_DB_EXPORT: int = int(os.environ.get("VALKEY_DB_EXPORT", 0))
     VALKEY_DB_EXPORT_STATE: int = int(os.environ.get("VALKEY_DB_EXPORT_STATE", 1))
     VALKEY_DB_EXPORT_PARTIAL: int = int(os.environ.get("VALKEY_DB_EXPORT_PARTIAL", 2))
+    DISK_CACHE_DIR: str | None = os.environ.get("DISK_CACHE_DIR")

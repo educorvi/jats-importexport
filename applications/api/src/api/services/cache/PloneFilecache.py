@@ -1,27 +1,18 @@
 import asyncio
 import base64
-import hashlib
-import json
 import logging
 import mimetypes
 from email.message import Message
 from urllib.parse import urlsplit
+from warnings import deprecated
 
 import httpx
 
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface, CacheStatus, ExportType
+from api.services.cache.Common import get_cache_key, get_path_prefix
 
 logger = logging.getLogger(__name__)
-
-
-def _get_path_prefix(path: str) -> str:
-    return f"cache-{hashlib.sha256(path.encode('utf-8')).hexdigest()}-"
-
-
-def _get_cache_key(path: str, export_type: ExportType, sub_path: str = "") -> str:
-    key = json.dumps([path, export_type.value, sub_path]).encode("utf-8")
-    return f"{_get_path_prefix(path)}{hashlib.sha256(key).hexdigest()}"
 
 
 def _get_path_subject(cache_key: str) -> str:
@@ -29,6 +20,7 @@ def _get_path_subject(cache_key: str) -> str:
     return f"cache-path-{path_hash}"
 
 
+@deprecated("PloneFilecache is deprecated and untested. Use with caution.")
 class PloneFilecache(CacheInterface):
     user: str
     password: str
@@ -39,6 +31,7 @@ class PloneFilecache(CacheInterface):
     httpx_client: httpx.Client
 
     async def init(self):
+        logger.warning("PloneFilecache is deprecated and untested. Use with caution.")
         if (
             StorageConfig.PLONE_CACHE_USER is None
             or StorageConfig.PLONE_CACHE_PASSWORD is None
@@ -71,11 +64,11 @@ class PloneFilecache(CacheInterface):
 
     async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
         logger.warning("Plone cache is not meant for non-file content. Please use hybrid cache to improve performance.")
-        response = await self._download(_get_cache_key(path, export_type, sub_path), "text/plain")
+        response = await self._download(get_cache_key(path, export_type, sub_path), "text/plain")
         return None if response is None else response.content.decode("ascii")
 
     async def _get_file(self, path: str, export_type: ExportType, sub_path: str = "") -> tuple[bytes, str] | None:
-        response = await self._download(_get_cache_key(path, export_type, sub_path), "*/*")
+        response = await self._download(get_cache_key(path, export_type, sub_path), "*/*")
         if response is None:
             return None
 
@@ -99,13 +92,13 @@ class PloneFilecache(CacheInterface):
 
     async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
         logger.warning("Plone cache is not meant for non-file content. Please use hybrid cache to improve performance.")
-        plone_id = _get_cache_key(path, export_type, sub_path)
+        plone_id = get_cache_key(path, export_type, sub_path)
         await self._store_file(plone_id, value.encode("ascii"), f"{plone_id}.txt", "text/plain")
 
     async def _set_file(
         self, path: str, export_type: ExportType, content: bytes, filename: str, sub_path: str = ""
     ) -> None:
-        plone_id = _get_cache_key(path, export_type, sub_path)
+        plone_id = get_cache_key(path, export_type, sub_path)
         content_type, _ = mimetypes.guess_type(filename)
         await self._store_file(plone_id, content, filename, content_type or "application/octet-stream")
 
@@ -139,7 +132,7 @@ class PloneFilecache(CacheInterface):
         response.raise_for_status()
 
     async def _delete(self, path: str, export_type: ExportType | None) -> None:
-        prefix = _get_path_prefix(path)
+        prefix = get_path_prefix(path)
         await self._delete_matching(
             f"{self.full_url}@search",
             prefix,

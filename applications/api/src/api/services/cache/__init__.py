@@ -2,6 +2,7 @@ import logging
 
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface
+from api.services.cache.DiskCache import DiskCache
 from api.services.cache.HybridCache import HybridCache
 from api.services.cache.InMemoryCache import InMemoryCache
 from api.services.cache.PloneFilecache import PloneFilecache
@@ -26,9 +27,12 @@ def create_cache(
         case "hybrid":
             logger.info(f"Using Hybrid cache implementation for cache {cache_id}")
             return HybridCache(cache_id, cache_name)
+        case "disk":
+            logger.info(f"Using Disk cache implementation for cache {cache_id}")
+            return DiskCache(cache_id, cache_name)
         case _:
             raise ValueError(
-                f'Invalid cache implementation "{cache_implementation}". Supported options: inmemory, valkey, plone'  # noqa: E501
+                f'Invalid cache implementation "{cache_implementation}". Supported options: inmemory, valkey, plone, hybrid, disk'  # noqa: E501
             )
 
 

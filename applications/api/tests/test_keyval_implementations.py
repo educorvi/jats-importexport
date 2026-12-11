@@ -1,7 +1,8 @@
 import pytest
 
-from api.services.cache import InMemoryCache
-from api.services.cache.CacheInterface import ExportType
+from api.config import StorageConfig
+from api.services.cache import DiskCache, InMemoryCache
+from api.services.cache.CacheInterface import ExportState, ExportType
 
 
 @pytest.fixture
@@ -73,3 +74,24 @@ async def test_pdf_binary_and_filename_round_trip(cache):
     assert await cache.get_pdf("article") == (content, "article.pdf")
     await cache.delete("article", ExportType.PDF)
     assert await cache.get_pdf("article") is None
+
+
+async def test_disk_cache_keeps_export_state_and_html_independent(tmp_path, monkeypatch):
+    monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", str(tmp_path))
+    exports = DiskCache(0, "EXPORT_CACHE")
+    states = DiskCache(1, "EXPORT_STATE_CACHE")
+    await exports.init()
+    await states.init()
+
+    await states.set("article", ExportType.HTML, ExportState.RUNNING.value)
+    assert await exports.get_html("article", False) is None
+
+    await exports.set_html("article", False, "toc", "header", "metadata", "content")
+    await states.set("article", ExportType.HTML, ExportState.COMPLETE.value)
+    assert await states.get("article", ExportType.HTML) == ExportState.COMPLETE.value
+    assert await exports.get_html("article", False) == {
+        "toc": "toc", "header": "header", "metadata": "metadata", "content": "content",
+    }
+
+    await states.delete_all()
+    assert await exports.get_html("article", False) is not None
