@@ -1,9 +1,13 @@
+import asyncio
+import logging
 import os
 from pathlib import Path
 
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface, CacheStatus, ExportType
 from api.services.cache.Common import get_cache_key, get_path_and_export_type_prefix, get_path_prefix
+
+logger = logging.getLogger(__name__)
 
 
 class DiskCache(CacheInterface):
@@ -28,44 +32,73 @@ class DiskCache(CacheInterface):
         self.files_cache_dir = os.path.join(self.cache_dir, "files")
         os.makedirs(self.files_cache_dir, exist_ok=True)
 
+    def __write_file_text(self, filepath: str, content: str):
+        try:
+            with open(filepath, "w") as file:
+                file.write(content)
+        except Exception:
+            logger.exception(f"Error writing file {filepath}")
+
+    def __write_file_binary(self, filepath: str, content: bytes):
+        try:
+            with open(filepath, "wb") as file:
+                file.write(content)
+        except Exception:
+            logger.exception(f"Error writing file {filepath}")
+
+    def __get_file_text(self, filepath: str) -> str | None:
+        try:
+            with open(filepath) as file:
+                return file.read()
+        except FileNotFoundError:
+            return None
+        except Exception:
+            logger.exception(f"Error reading file {filepath}")
+            return None
+
+    def __get_file_binary(self, filepath: str) -> bytes | None:
+        try:
+            with open(filepath, "rb") as file:
+                return file.read()
+        except FileNotFoundError:
+            return None
+        except Exception:
+            logger.exception(f"Error reading file {filepath}")
+            return None
+
     async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
         file_path = self._get_file_path(path, export_type, sub_path)
-        if not os.path.exists(file_path):
-            return None
-        with open(file_path) as file:
-            return file.read()
+        return await asyncio.to_thread(self.__get_file_text, file_path)
 
     async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
         file_path = self._get_file_path(path, export_type, sub_path)
-        with open(file_path, "w") as file:
-            file.write(value)
+        await asyncio.to_thread(self.__write_file_text, file_path, value)
 
     async def _get_file(self, path: str, export_type: ExportType, sub_path: str = "") -> tuple[bytes, str] | None:
         filename = await self._get(path, export_type, sub_path)
         if filename is None:
             return None
         filepath = self._get_file_path(path, export_type, sub_path, is_file=True)
-        if not os.path.exists(filepath):
+        file = await asyncio.to_thread(self.__get_file_binary, filepath)
+        if file is None:
             return None
-        with open(filepath, "rb") as file:
-            return file.read(), filename
+        return file, filename
 
     async def _set_file(
         self, path: str, export_type: ExportType, content: bytes, filename: str, sub_path: str = ""
     ) -> None:
         await self._set(path, export_type, filename, sub_path)
         filepath = self._get_file_path(path, export_type, sub_path, is_file=True)
-        with open(filepath, "wb") as file:
-            file.write(content)
+        await asyncio.to_thread(self.__write_file_binary, filepath, content)
 
     async def _delete(self, path: str, export_type: ExportType | None) -> None:
         prefix = get_path_prefix(path)
         if export_type is not None:
             prefix = get_path_and_export_type_prefix(path, export_type)
-        self._delete_matching(prefix)
+        await asyncio.to_thread(self._delete_matching, prefix)
 
     async def _delete_all(self) -> None:
-        self._delete_matching("cache-")
+        await asyncio.to_thread(self._delete_matching, "cache-")
 
     def _delete_matching(self, prefix: str) -> None:
         for directory, suffix in ((self.cache_dir, ".txt"), (self.files_cache_dir, "")):
@@ -73,6 +106,9 @@ class DiskCache(CacheInterface):
                 if entry.is_file():
                     entry.unlink(missing_ok=True)
 
+    def __count_files(self):
+        return sum(1 for entry in Path(self.cache_dir).glob("cache-*.txt") if entry.is_file())
+
     async def get_cache_status(self) -> CacheStatus:
-        count = sum(1 for entry in Path(self.cache_dir).glob("cache-*.txt") if entry.is_file())
+        count = await asyncio.to_thread(self.__count_files)
         return CacheStatus(implementation=self.implementation_name, items_in_cache=count)

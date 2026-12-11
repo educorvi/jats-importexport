@@ -7,8 +7,15 @@ class HybridCache(CacheInterface):
     string_cache: CacheInterface
 
     async def init(self):
+        if StorageConfig.HYBRID_CACHE_FILE_BACKEND == "hybrid" or StorageConfig.HYBRID_CACHE_STRING_BACKEND == "hybrid":
+            raise ValueError("HybridCache does not support hybrid backends")
+
+        if StorageConfig.HYBRID_CACHE_FILE_BACKEND == StorageConfig.HYBRID_CACHE_STRING_BACKEND:
+            raise ValueError("HybridCache does not support the same backend for file and string caches")
+
         if not StorageConfig.HYBRID_CACHE_FILE_BACKEND or not StorageConfig.HYBRID_CACHE_STRING_BACKEND:
             raise ValueError("HybridCache requires both file and string cache backends to be configured")
+
         from api.services.cache import create_cache
 
         self.string_cache = create_cache(
