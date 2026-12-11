@@ -106,9 +106,7 @@ PDF file lookups in the synchronous exporter apply to the default PDF variant.
 
 - `inmemory` stores entries in each API worker and loses them on restart.
 - `valkey` shares entries through the configured Valkey database for each cache.
-- `disk` creates a directory per cache under `DISK_CACHE_DIR`. Text values and filenames
-  are stored in that directory, and file contents go in its `files/` subdirectory.
-  Entries persist across API restarts when the directory persists.
+- `disk` creates a directory per cache under `DISK_CACHE_DIR`. Entries persist across API restarts when the directory persists.
 - `hybrid` sends string values to one backend and file values, including PDF and ZIP exports,
   to another. Choose `inmemory`, `valkey` or `disk` for each role.
   Hybrid cache invalidation runs on both backends, and its status sums their reported item counts.

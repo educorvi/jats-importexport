@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from api.config import StorageConfig
@@ -139,23 +141,40 @@ async def test_disk_cache_deletes_binary_payloads(tmp_path, monkeypatch):
     await cache.set_pdf("article", b"section", "section.pdf", "intro")
     await cache.set_zip("article", b"archive", "article.zip")
     await cache.set_pdf("article/child", b"child", "child.pdf")
-    assert sorted(file.read_bytes() for file in files_dir.iterdir()) == [
-        b"archive", b"child", b"full", b"section",
-    ]
+    assert len(list(files_dir.iterdir())) == 4
 
     await cache.delete("/article/", ExportType.PDF)
     assert await cache.get_pdf("article") is None
     assert await cache.get_pdf("article", "intro") is None
     assert await cache.get_zip("article") == (b"archive", "article.zip")
-    assert sorted(file.read_bytes() for file in files_dir.iterdir()) == [b"archive", b"child"]
+    assert len(list(files_dir.iterdir())) == 2
     assert (await cache.get_cache_status()).items_in_cache == 2
 
     await cache.delete("article", None)
     assert await cache.get_zip("article") is None
     assert await cache.get_pdf("article/child") == (b"child", "child.pdf")
-    assert [file.read_bytes() for file in files_dir.iterdir()] == [b"child"]
+    assert len(list(files_dir.iterdir())) == 1
 
     await cache.delete_all()
     assert await cache.get_pdf("article/child") is None
     assert list(files_dir.iterdir()) == []
     assert (await cache.get_cache_status()).items_in_cache == 0
+
+
+async def test_disk_cache_keeps_complete_entries_when_replace_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", str(tmp_path))
+    cache = DiskCache(0, "TEST_CACHE")
+    await cache.init()
+    await cache.set_md("article", False, "original")
+    await cache.set_pdf("article", b"original", "original.pdf")
+
+    def fail_replace(source, destination):
+        raise OSError("replacement failed")
+
+    monkeypatch.setattr(os, "replace", fail_replace)
+    await cache.set_md("article", False, "updated")
+    await cache.set_pdf("article", b"updated", "updated.pdf")
+
+    assert await cache.get_md("article", False) == "original"
+    assert await cache.get_pdf("article") == (b"original", "original.pdf")
+    assert list(tmp_path.rglob(".tmp-*")) == []

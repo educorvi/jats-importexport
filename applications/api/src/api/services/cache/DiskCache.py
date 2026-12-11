@@ -1,7 +1,9 @@
 import asyncio
+import json
 import logging
 import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface, CacheStatus, ExportType
@@ -20,7 +22,7 @@ class DiskCache(CacheInterface):
         digest = get_cache_key(path, export_type, sub_path).removeprefix(prefix)
         key = f"{prefix}{export_type.value}-{digest}"
         if is_file:
-            return os.path.join(self.files_cache_dir, key)
+            return os.path.join(self.files_cache_dir, key + ".entry")
         return os.path.join(self.cache_dir, key + ".txt")
 
     async def init(self):
@@ -32,64 +34,60 @@ class DiskCache(CacheInterface):
         self.files_cache_dir = os.path.join(self.cache_dir, "files")
         os.makedirs(self.files_cache_dir, exist_ok=True)
 
-    def __write_file_text(self, filepath: str, content: str):
+    def _write_entry(self, filepath: str, *parts: bytes) -> None:
+        temporary_path = None
         try:
-            with open(filepath, "w") as file:
-                file.write(content)
-        except Exception:
-            logger.exception(f"Error writing file {filepath}")
+            with NamedTemporaryFile(dir=os.path.dirname(filepath), prefix=".tmp-", delete=False) as file:
+                temporary_path = Path(file.name)
+                for part in parts:
+                    file.write(part)
+            os.replace(temporary_path, filepath)
+        except OSError:
+            logger.exception("Error writing cache entry %s", filepath)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
 
-    def __write_file_binary(self, filepath: str, content: bytes):
+    def _read_text(self, filepath: str) -> str | None:
         try:
-            with open(filepath, "wb") as file:
-                file.write(content)
-        except Exception:
-            logger.exception(f"Error writing file {filepath}")
-
-    def __get_file_text(self, filepath: str) -> str | None:
-        try:
-            with open(filepath) as file:
-                return file.read()
+            return Path(filepath).read_text(encoding="utf-8")
         except FileNotFoundError:
             return None
-        except Exception:
-            logger.exception(f"Error reading file {filepath}")
+        except (OSError, UnicodeError):
+            logger.exception("Error reading cache entry %s", filepath)
             return None
 
-    def __get_file_binary(self, filepath: str) -> bytes | None:
+    def _read_file(self, filepath: str) -> tuple[bytes, str] | None:
         try:
             with open(filepath, "rb") as file:
-                return file.read()
+                filename = json.loads(file.readline())
+                if isinstance(filename, str):
+                    return file.read(), filename
+                return None
         except FileNotFoundError:
             return None
-        except Exception:
-            logger.exception(f"Error reading file {filepath}")
+        except (OSError, ValueError):
+            logger.exception("Error reading cache entry %s", filepath)
             return None
 
     async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
-        file_path = self._get_file_path(path, export_type, sub_path)
-        return await asyncio.to_thread(self.__get_file_text, file_path)
+        filepath = self._get_file_path(path, export_type, sub_path)
+        return await asyncio.to_thread(self._read_text, filepath)
 
     async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
-        file_path = self._get_file_path(path, export_type, sub_path)
-        await asyncio.to_thread(self.__write_file_text, file_path, value)
+        filepath = self._get_file_path(path, export_type, sub_path)
+        await asyncio.to_thread(self._write_entry, filepath, value.encode("utf-8"))
 
     async def _get_file(self, path: str, export_type: ExportType, sub_path: str = "") -> tuple[bytes, str] | None:
-        filename = await self._get(path, export_type, sub_path)
-        if filename is None:
-            return None
         filepath = self._get_file_path(path, export_type, sub_path, is_file=True)
-        file = await asyncio.to_thread(self.__get_file_binary, filepath)
-        if file is None:
-            return None
-        return file, filename
+        return await asyncio.to_thread(self._read_file, filepath)
 
     async def _set_file(
         self, path: str, export_type: ExportType, content: bytes, filename: str, sub_path: str = ""
     ) -> None:
-        await self._set(path, export_type, filename, sub_path)
         filepath = self._get_file_path(path, export_type, sub_path, is_file=True)
-        await asyncio.to_thread(self.__write_file_binary, filepath, content)
+        header = json.dumps(filename).encode("ascii") + b"\n"
+        await asyncio.to_thread(self._write_entry, filepath, header, content)
 
     async def _delete(self, path: str, export_type: ExportType | None) -> None:
         prefix = get_path_prefix(path)
@@ -106,8 +104,13 @@ class DiskCache(CacheInterface):
                 if entry.is_file():
                     entry.unlink(missing_ok=True)
 
-    def __count_files(self):
-        return sum(1 for entry in Path(self.cache_dir).glob("cache-*.txt") if entry.is_file())
+    def __count_files(self) -> int:
+        return sum(
+            1
+            for directory, pattern in ((self.cache_dir, "cache-*.txt"), (self.files_cache_dir, "cache-*.entry"))
+            for entry in Path(directory).glob(pattern)
+            if entry.is_file()
+        )
 
     async def get_cache_status(self) -> CacheStatus:
         count = await asyncio.to_thread(self.__count_files)
