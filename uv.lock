@@ -16,6 +16,7 @@ members = [
     "jats-importexport",
     "jats-importexport-client",
     "jats-storage-adapters",
+    "shared",
 ]
 
 [[package]]
@@ -73,6 +74,7 @@ dependencies = [
     { name = "prometheus-fastapi-instrumentator" },
     { name = "pypandoc-binary" },
     { name = "python-dotenv" },
+    { name = "shared" },
     { name = "uvicorn" },
     { name = "valkey", extra = ["libvalkey"] },
 ]
@@ -95,6 +97,7 @@ requires-dist = [
     { name = "prometheus-fastapi-instrumentator" },
     { name = "pypandoc-binary", specifier = ">=1.17" },
     { name = "python-dotenv", specifier = ">=1.0.0" },
+    { name = "shared", editable = "packages/shared" },
     { name = "uvicorn", specifier = ">=0.48.0" },
     { name = "valkey", extras = ["libvalkey"] },
 ]
@@ -1421,6 +1424,7 @@ version = "0.1.0"
 source = { editable = "packages/jats-classes" }
 dependencies = [
     { name = "lxml" },
+    { name = "shared" },
     { name = "xmlschema" },
 ]
 
@@ -1434,6 +1438,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "lxml", specifier = ">=5.0" },
+    { name = "shared", editable = "packages/shared" },
     { name = "xmlschema", specifier = ">=4.3.1" },
 ]
 
@@ -1530,7 +1535,7 @@ dev = [
 
 [[package]]
 name = "jats-importexport-client"
-version = "1.0.0a65"
+version = "1.0.0a66.dev0"
 source = { editable = "packages/api-client" }
 dependencies = [
     { name = "pydantic" },
@@ -3257,6 +3262,17 @@ sdist = { url = "https://files.pythonhosted.org/packages/70/b3/c19426f783614d625
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl", hash = "sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2", size = 876263, upload-time = "2026-10-20T19:01:35.678Z" },
 ]
+
+[[package]]
+name = "shared"
+version = "0.1.0"
+source = { editable = "packages/shared" }
+dependencies = [
+    { name = "lxml" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "lxml" }]
 
 [[package]]
 name = "shellingham"

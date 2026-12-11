@@ -11,7 +11,6 @@ from pathlib import Path
 import jats_classes
 import typer
 import xmlschema
-from api.services.upload import _create_xml_parser
 from jats_classes import JATSDocument
 from jats_exporters.jats import JatsExporter
 from jats_importexport_client import ApiClient, Configuration
@@ -22,6 +21,7 @@ from jats_importexport_client.exceptions import ApiException
 from lxml import etree
 from rich.console import Console
 from rich.panel import Panel
+from shared.XMLParser import create_xml_parser
 
 console = Console()
 app = typer.Typer(help="Sort, upload, validate and export JATS documents.", no_args_is_help=True)
@@ -336,7 +336,7 @@ def _parse_jats_schema(xsd_path: str) -> xmlschema.XMLSchema:
 
 def _validate_xml_content(xml_content: bytes, source_name: str, xsd_path: str) -> None:
     try:
-        parser = _create_xml_parser()
+        parser = create_xml_parser()
         xml_tree = etree.parse(io.BytesIO(xml_content), parser=parser)
         new_xml_content = etree.tostring(xml_tree, encoding="unicode")
         document = JATSDocument.from_xml(new_xml_content, xsd_path=xsd_path)

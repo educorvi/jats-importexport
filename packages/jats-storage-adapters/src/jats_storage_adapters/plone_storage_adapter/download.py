@@ -25,6 +25,7 @@ from jats_classes import (
 )
 from jats_classes.section import Glossary, RefList
 from lxml import etree
+from shared.XMLParser import create_xml_parser
 
 from ..errors import DuplicateException, InternalError, PathNotFoundExpection
 from ..interface import EDIT_PI
@@ -439,7 +440,7 @@ class PloneDownloadService:
             return
 
         try:
-            parser = etree.XMLParser(recover=True, resolve_entities=False)
+            parser = create_xml_parser()
             root = etree.fromstring(f"<root>{section.content_raw}</root>", parser=parser)
         except etree.XMLSyntaxError as exc:
             logger.warning(f"Could not parse section content for link candidates: {exc}")

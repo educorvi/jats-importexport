@@ -1,7 +1,7 @@
 import io
 
 import pytest
-from api.services.upload import _create_xml_parser
+from api.services.common import _create_xml_parser
 from lxml import etree
 
 

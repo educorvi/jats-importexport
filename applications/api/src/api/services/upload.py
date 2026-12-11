@@ -15,6 +15,7 @@ from fastapi import File, HTTPException, UploadFile
 from jats_classes import JATSDocument
 from jats_storage_adapters.interface import StorageAdapter
 from lxml import etree
+from shared.XMLParser import create_xml_parser, is_path_within
 
 from ..config import StorageConfig
 from ..models import UploadFileResponse
@@ -28,48 +29,6 @@ MAX_ZIP_UNCOMPRESSED_SIZE = StorageConfig.MAX_ZIP_UNCOMPRESSED_SIZE
 CONTAINER = StorageConfig.CONTAINER
 
 logger = logging.getLogger(__name__)
-
-_JATS_DTD_DIRECTORY = Path(__file__).parent / "dtd-files"
-
-
-class _LocalDTDResolver(etree.Resolver):
-    """Resolve only bundled DTD resources; never fall back to external loading."""
-
-    def __init__(self, dtd_directory: Path):
-        super().__init__()
-        self.dtd_directory = dtd_directory.resolve()
-
-    def resolve(self, system_url: str | None, public_id: str | None, context: object):
-        if not system_url:
-            raise etree.XMLSyntaxError("External XML resource is not allowed", 0, 0, 0)
-        requested_path = Path(unquote(urlparse(system_url).path))
-        if ".." in requested_path.parts:
-            raise etree.XMLSyntaxError("External XML resource is not allowed", 0, 0, 0)
-
-        dtd_path = (self.dtd_directory / requested_path).resolve() if not requested_path.is_absolute() else None
-        if dtd_path is None or not _is_path_within(self.dtd_directory, dtd_path) or not dtd_path.is_file():
-            matches = list(self.dtd_directory.rglob(requested_path.name))
-            if len(matches) != 1:
-                raise etree.XMLSyntaxError("External XML resource is not allowed", 0, 0, 0)
-            dtd_path = matches[0].resolve()
-
-        if not _is_path_within(self.dtd_directory, dtd_path) or dtd_path.suffix not in {".dtd", ".ent", ".mod"}:
-            raise etree.XMLSyntaxError("External XML resource is not allowed", 0, 0, 0)
-
-        return self.resolve_filename(str(dtd_path), context)
-
-
-def _create_xml_parser() -> etree.XMLParser:
-    """Create a parser that resolves only local DTDs and their local entities."""
-    dtd_directory = _JATS_DTD_DIRECTORY
-    parser = etree.XMLParser(
-        load_dtd=dtd_directory is not None,
-        resolve_entities=dtd_directory is not None,
-        no_network=True,
-    )
-    if dtd_directory is not None:
-        parser.resolvers.add(_LocalDTDResolver(dtd_directory))
-    return parser
 
 
 async def upload_xml(uploaded_file: UploadFile = File(...), container: str | None = None) -> UploadFileResponse:
@@ -86,7 +45,7 @@ async def upload_xml(uploaded_file: UploadFile = File(...), container: str | Non
         uploaded_file.file.seek(0)
 
         # Synchronous XML parsing, offload to thread
-        parser = _create_xml_parser()
+        parser = create_xml_parser()
         xml_tree = await asyncio.to_thread(etree.parse, uploaded_file.file, parser=parser)
 
         document = await asyncio.to_thread(_create_JATSDocument_from_xml_tree, xml_tree)
@@ -129,7 +88,7 @@ async def upload_zip(uploaded_file: UploadFile = File(...), container: str | Non
 
                 urls = []
                 for xml_file in xml_files:
-                    parser = _create_xml_parser()
+                    parser = create_xml_parser()
                     with xml_file.open("rb") as xml_source:
                         xml_tree = etree.parse(xml_source, parser=parser)
 
@@ -228,7 +187,7 @@ async def upload_docx(
             xml_text = get_xml_from_docx_content(xml_text)
 
             # Synchronous XML parsing, offload to thread
-            parser = etree.XMLParser(resolve_entities=False, no_network=True)
+            parser = create_xml_parser()
             xml_tree = cast(
                 etree._Element,
                 await asyncio.to_thread(etree.fromstring, xml_text.encode("utf-8"), parser=parser),
@@ -342,15 +301,6 @@ def _create_article_content(
 # Helper functions for ZIP processing and XML reference handling
 
 
-def _is_path_within(parent: Path, child: Path) -> bool:
-    """Check if the child path is within the parent directory."""
-    try:
-        child.relative_to(parent)
-        return True
-    except ValueError:
-        return False
-
-
 def _find_case_insensitive_path(base_path: Path, relative_path: Path) -> Path | None:
     """
     Attempts to find a file within `base_path` matching `relative_path`
@@ -416,7 +366,7 @@ def _validate_and_extract_zip(zip_file: BinaryIO, target_directory: Path) -> Non
 
             relative_path = Path(normalized_name)
             target_path = (target_root / relative_path).resolve()
-            if not _is_path_within(target_root, target_path):
+            if not is_path_within(target_root, target_path):
                 raise HTTPException(
                     status_code=400, detail="ZIP archive contains invalid file paths that escape the target directory."
                 )
@@ -483,7 +433,7 @@ def _get_files(
             local_reference = local_reference.replace("\\", "/")
             referenced_path = _find_case_insensitive_path(xml_directory, Path(local_reference))
 
-            if not referenced_path or not _is_path_within(archive_root, referenced_path):
+            if not referenced_path or not is_path_within(archive_root, referenced_path):
                 logger.warning(
                     f"Referenced file '{local_reference}' is outside the extracted archive directory. Skipping upload."
                 )
