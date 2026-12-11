@@ -4,8 +4,8 @@ from fastapi import HTTPException, Response
 from jats_storage_adapters.errors import DuplicateException, PathNotFoundExpection
 
 from ..models import UpdateArticlesResponse
+from .cache import EXPORT_CACHE
 from .common import get_adapter_instance
-from .keyval_implementations import EXPORT_CACHE
 
 
 async def link_related_articles_service() -> UpdateArticlesResponse:

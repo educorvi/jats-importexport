@@ -16,7 +16,7 @@ os.environ["CACHE_IMPLEMENTATION"] = "inmemory"
 
 @pytest.fixture(autouse=True)
 async def init_cache():
-    from api.services.keyval_implementations import ALL_CACHES
+    from api.services.cache import ALL_CACHES
 
     for cache in ALL_CACHES:
         await cache.init()

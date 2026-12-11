@@ -11,8 +11,8 @@ FastAPI REST service for uploading, storing, and exporting [JATS XML](https://ja
 | `POST`   | `/upload/zip`  | Upload a JATS document as a ZIP archive                                                              |
 | `GET`    | `/export/jats` | Retrieve and export a stored document as JATS XML                                                    |
 | `GET`    | `/export/html` | Retrieve and export a stored document as HTML                                                        |
-| `GET`    | `/cache/`      | Get cache status (`implementation` and `items_in_cache`)                                             |
-| `DELETE` | `/cache/`      | Clear the export cache (optionally for a specific `path` or `webcode`; requires `manage` permission) |
+| `GET`    | `/cache/`      | Get `implementation` and `items_in_cache` for each cache                                             |
+| `DELETE` | `/cache/`      | Clear the full and partial export caches (optionally for a specific `path` or `webcode`; requires `manage` permission) |
 
 Upload endpoints accept either a `multipart/form-data` upload or a JSON body with a base64-encoded data URI (e.g.
 `data:application/xml;base64,<data>`).
@@ -86,29 +86,54 @@ All settings are read from environment variables.
 | `ASSETS_STORAGE_CONTAINER`  | `jats-assets` | Default container path for referenced asset files                                |
 | `MAX_ZIP_FILE_COUNT`        | `10000`       | Maximum number of files allowed in an uploaded ZIP                               |
 | `MAX_ZIP_UNCOMPRESSED_SIZE` | `536870912`   | Maximum uncompressed ZIP size in bytes (512 MB)                                  |
-| `CACHE_IMPLEMENTATION`      | `inmemory`    | Cache backend: `inmemory` or `valkey`                                            |
+| `CACHE_IMPLEMENTATION`      | `inmemory`    | Cache backend (`inmemory`, `valkey`, `disk`, `plone`, or `hybrid`)                                            |
 | `VALKEY_HOST`               | `localhost`   | Valkey hostname; falls back to deprecated `REDIS_HOST` when unset or empty       |
 | `VALKEY_DB_EXPORT`          | `0`           | Integer database index used by the shared export cache and as its cache ID       |
 | `VALKEY_DB_EXPORT_STATE`    | `1`           | Integer database index used by the shared export state cache and as its cache ID |
+| `VALKEY_DB_EXPORT_PARTIAL` | `2` | Integer database index and cache ID for partial exports |
+| `DISK_CACHE_DIR` | `Unset` | Writable parent directory for disk cache entries. Required when using `disk`. |
+| `HYBRID_CACHE_STRING_BACKEND` | `Unset` | Backend for string values. Required when using `hybrid`. |
+| `HYBRID_CACHE_FILE_BACKEND` | `Unset` | Backend for file values. Required when using `hybrid`. |
 
 Plone-specific environment variables are documented in [`jats-storage-adapters`](../../packages/jats-storage-adapters).
 
 ## Caching
 
-JATS, HTML, and Markdown exports use the cache backend selected by `CACHE_IMPLEMENTATION`.
-The default `inmemory` backend stores entries within each API worker; entries are lost on restart
-and are not shared between workers. Set `CACHE_IMPLEMENTATION=valkey` to use Valkey.
-Synchronous and asynchronous exports share the cache configured by `VALKEY_DB_EXPORT`.
-This setting is parsed as an integer and defaults to database `0`.
+The API uses the backend selected by `CACHE_IMPLEMENTATION` for three caches.
+`EXPORT_CACHE` stores results shared by synchronous and asynchronous exports,
+`EXPORT_STATE_CACHE` tracks asynchronous jobs, and `PARTIAL_EXPORT_CACHE` stores partial exports.
+PDF file lookups in the synchronous exporter apply to the default PDF variant.
 
-Cache entries are identified by document path (with leading and trailing slashes removed)
-and export type. HTML with edit links uses a separate entry. Valkey keys look like
-`vol1/article:ExportTypes.JATS`; `CACHE_PREFIX` is no longer used.
+- `inmemory` stores entries in each API worker and loses them on restart.
+- `valkey` shares entries through the configured Valkey database for each cache.
+- `disk` creates a directory per cache under `DISK_CACHE_DIR`. Entries persist across API restarts when the directory persists.
+- `hybrid` sends string values to one backend and file values, including PDF and ZIP exports,
+  to another. Choose `inmemory`, `valkey` or `disk` for each role.
+  Hybrid cache invalidation runs on both backends, and its status sums their reported item counts.
+- `plone` stores entries as Plone File objects. The API creates a folder for each
+  cache under `PLONE_CACHE_PATH`. The configured account needs permission to
+  read, create, update, and delete cache entries there. This backend is deprecated
+  and untested. Its string storage is limited to ASCII.
 
-The XML, ZIP, and DOCX upload endpoints invalidate cache entries for each successfully saved article path.
-Use the cache management endpoint to clear stale entries. With `inmemory`, management requests
-affect only the worker handling the request. Valkey cache status reports the current number of keys
-in each configured database.
+For example, to keep strings in Valkey and files on disk, configure the API with:
+
+```sh
+CACHE_IMPLEMENTATION=hybrid
+HYBRID_CACHE_STRING_BACKEND=valkey
+HYBRID_CACHE_FILE_BACKEND=disk
+DISK_CACHE_DIR=/var/cache/jats-importexport
+```
+
+Entries are identified by document path, export type, and optional subpath. The
+cache strips leading and trailing slashes from paths and subpaths. HTML with edit
+links uses a separate export type. Disk and Plone use hashed keys, and Valkey
+uses keys in the form `vol1/article:ExportType.JATS:`.
+
+The XML, ZIP, and DOCX upload endpoints invalidate full export entries for
+each successfully saved article path. `GET /cache/` reports the status of
+all three caches. `DELETE /cache/` clears full and partial export entries
+across all paths or for the requested path or webcode. With `inmemory`,
+management requests affect only the worker handling the request.
 
 You can also manage the cache manually:
 
@@ -116,32 +141,32 @@ You can also manage the cache manually:
 # Check cache status
 curl -H "X-API-Key: <your-key>" http://localhost:8000/cache/
 
-# Clear the entire export cache
+# Clear the full and partial export caches
 curl -X DELETE -H "X-API-Key: <your-key>" http://localhost:8000/cache/
 
 # Clear cache for a specific document
 curl -X DELETE -H "X-API-Key: <your-key>" "http://localhost:8000/cache/?path=vol1/article"
 ```
 
-**Valkey:** clearing the entire cache calls asynchronous `FLUSHDB`, deleting all keys in the configured database.
+For Valkey, an unfiltered clear calls asynchronous `FLUSHDB` on the full and partial export databases and deletes all keys in those databases.
 
 ## Prometheus cache metrics
 
 `start-api` exposes metrics at `/metrics` on `API_METRICS_PORT` (default `8222`),
 aggregated across API workers. Configure Prometheus to scrape this port.
 
-`vur_hub_export_cache_requests_total{type="jats",result="hit",cache_id="0"}` counts
-completed cache lookups through `CacheImplementation.get`, with `hit` and `miss` results.
-Currently, JATS (`jats`) and Markdown (`md`) exports use this instrumented method;
-HTML lookups bypass it, and PDF and metadata exports do not use the cache.
+`vur_hub_export_cache_requests_total{type="jats",result="hit",cache="EXPORT_CACHE"}` counts
+completed cache lookups through `CacheInterface.get` and `CacheInterface.get_file`
+with `hit` and `miss` results. The `cache` label uses the logical cache name,
+so dashboards that used `cache_id` should group by `cache` instead.
 Document paths are not metric labels. Misses are counted even if the subsequent export fails.
 `Cache-Control` headers do not currently bypass or refresh the cache.
 
 Cache hit percentage per export type and cache over five minutes:
 
 ```promql
-100 * sum by (type, cache_id) (rate(vur_hub_export_cache_requests_total{result="hit"}[5m]))
-  / sum by (type, cache_id) (rate(vur_hub_export_cache_requests_total[5m]))
+100 * sum by (type, cache) (rate(vur_hub_export_cache_requests_total{result="hit"}[5m]))
+  / sum by (type, cache) (rate(vur_hub_export_cache_requests_total[5m]))
 ```
 
 Series with zero cache traffic in the window have an undefined (`NaN`) ratio.

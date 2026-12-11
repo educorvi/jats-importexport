@@ -1,9 +1,11 @@
 import pytest
 
-from api.services.keyval_implementations import (
+from api.services.cache import (
+    InMemoryCache,
+)
+from api.services.cache.CacheInterface import (
     EXPORT_CACHE_REQUESTS,
     ExportType,
-    InMemoryCache,
 )
 
 
