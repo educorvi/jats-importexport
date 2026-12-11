@@ -35,22 +35,22 @@ class PloneFilecache(CacheInterface):
     path: str
     base_url: str
     full_url: str
-    implementation_name: str = "plone_filecache"
+    implementation_name: str = "PloneFilecache"
     httpx_client: httpx.Client
 
     async def init(self):
         if (
-            StorageConfig.PLONE_FILECACHE_USER is None
-            or StorageConfig.PLONE_FILECACHE_PASSWORD is None
-            or StorageConfig.PLONE_FILECACHE_PATH is None
-            or StorageConfig.PLONE_FILECACHE_BASE_URL is None
+            StorageConfig.PLONE_CACHE_USER is None
+            or StorageConfig.PLONE_CACHE_PASSWORD is None
+            or StorageConfig.PLONE_CACHE_PATH is None
+            or StorageConfig.PLONE_CACHE_BASE_URL is None
         ):
             raise ValueError("PloneFilecache configuration is incomplete")
 
-        self.user = StorageConfig.PLONE_FILECACHE_USER
-        self.password = StorageConfig.PLONE_FILECACHE_PASSWORD
-        self.path = StorageConfig.PLONE_FILECACHE_PATH.strip("/")
-        self.base_url = StorageConfig.PLONE_FILECACHE_BASE_URL.rstrip("/")
+        self.user = StorageConfig.PLONE_CACHE_USER
+        self.password = StorageConfig.PLONE_CACHE_PASSWORD
+        self.path = StorageConfig.PLONE_CACHE_PATH.strip("/")
+        self.base_url = StorageConfig.PLONE_CACHE_BASE_URL.rstrip("/")
         parent_url = f"{self.base_url}/{self.path}" if self.path else self.base_url
         self.full_url = f"{parent_url}/{self.cache_name}/"
 
