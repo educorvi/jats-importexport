@@ -174,8 +174,10 @@ async def test_disk_cache_keeps_complete_entries_when_replace_fails(tmp_path, mo
         raise OSError("replacement failed")
 
     monkeypatch.setattr(os, "replace", fail_replace)
-    await cache.set_md("article", False, "updated")
-    await cache.set_pdf("article", b"updated", "updated.pdf")
+    with pytest.raises(OSError, match="replacement failed"):
+        await cache.set_md("article", False, "updated")
+    with pytest.raises(OSError, match="replacement failed"):
+        await cache.set_pdf("article", b"updated", "updated.pdf")
 
     assert await cache.get_md("article", False) == "original"
     assert await cache.get_pdf("article") == (b"original", "original.pdf")
