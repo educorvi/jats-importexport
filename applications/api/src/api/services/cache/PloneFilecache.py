@@ -175,5 +175,7 @@ class PloneFilecache(CacheInterface):
                 response.raise_for_status()
 
     async def get_cache_status(self) -> CacheStatus:
-        # Todo: implement cache size
-        return CacheStatus(implementation=self.implementation_name, items_in_cache=-1)
+        response = await asyncio.to_thread(self.httpx_client.get, f"{self.full_url}@search")
+        response.raise_for_status()
+        number_of_items = response.json()["items_total"] - 1
+        return CacheStatus(implementation=self.implementation_name, items_in_cache=number_of_items)
