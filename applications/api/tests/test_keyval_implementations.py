@@ -1,4 +1,6 @@
+import asyncio
 import os
+from threading import Event
 
 import pytest
 
@@ -178,3 +180,56 @@ async def test_disk_cache_keeps_complete_entries_when_replace_fails(tmp_path, mo
     assert await cache.get_md("article", False) == "original"
     assert await cache.get_pdf("article") == (b"original", "original.pdf")
     assert list(tmp_path.rglob(".tmp-*")) == []
+
+
+async def test_disk_cache_serves_previous_pdf_until_replacement_is_published(tmp_path, monkeypatch):
+    monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", str(tmp_path))
+    cache = DiskCache(0, "TEST_CACHE")
+    await cache.init()
+    await cache.set_pdf("article", b"original", "original.pdf")
+
+    loop = asyncio.get_running_loop()
+    ready_to_publish = asyncio.Event()
+    allow_publish = Event()
+    replace = os.replace
+
+    def pause_replace(source, destination):
+        loop.call_soon_threadsafe(ready_to_publish.set)
+        if not allow_publish.wait(timeout=5):
+            raise TimeoutError("test did not release the pending replacement")
+        replace(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", pause_replace)
+        writer = asyncio.create_task(cache.set_pdf("article", b"updated\x00\xff", "Überblick.pdf"))
+        try:
+            await asyncio.wait_for(ready_to_publish.wait(), timeout=5)
+            assert await cache.get_pdf("article") == (b"original", "original.pdf")
+            assert (await cache.get_cache_status()).items_in_cache == 1
+        finally:
+            allow_publish.set()
+            await writer
+
+    assert await cache.get_pdf("article") == (b"updated\x00\xff", "Überblick.pdf")
+
+
+@pytest.mark.parametrize("invalid_header", [b"invalid JSON\n", b'{"filename": "article.pdf"}\n'])
+async def test_disk_cache_recovers_from_corrupt_entries(tmp_path, monkeypatch, invalid_header):
+    monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", str(tmp_path))
+    cache = DiskCache(0, "TEST_CACHE")
+    await cache.init()
+    await cache.set_pdf("article", b"original", "article.pdf")
+    await cache.set_md("article", False, "original")
+
+    pdf_entry, = tmp_path.rglob("*.entry")
+    text_entry, = tmp_path.rglob("*.txt")
+    pdf_entry.write_bytes(invalid_header + b"payload")
+    text_entry.write_bytes(b"\xff")
+
+    assert await cache.get_pdf("article") is None
+    assert await cache.get_md("article", False) is None
+
+    await cache.set_pdf("article", b"regenerated", "article.pdf")
+    await cache.set_md("article", False, "regenerated")
+    assert await cache.get_pdf("article") == (b"regenerated", "article.pdf")
+    assert await cache.get_md("article", False) == "regenerated"
