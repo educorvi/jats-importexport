@@ -1,13 +1,14 @@
 import pytest
 
 from api.config import StorageConfig
-from api.services.cache import DiskCache, InMemoryCache
+from api.services.cache import DiskCache, InMemoryCache, create_cache
 from api.services.cache.CacheInterface import ExportState, ExportType
 
 
-@pytest.fixture
-async def cache():
-    cache = InMemoryCache(0, cache_name="TEST_CACHE")
+@pytest.fixture(params=[InMemoryCache, DiskCache], ids=["memory", "disk"])
+async def cache(request, tmp_path, monkeypatch):
+    monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", str(tmp_path))
+    cache = request.param(0, cache_name="TEST_CACHE")
     await cache.init()
     return cache
 
@@ -22,7 +23,7 @@ async def test_cache_normalizes_paths_and_separates_export_types(cache):
     await cache.set("articles/one", ExportType.MD, "updated")
     assert await cache.get("/articles/one", ExportType.MD) == "updated"
     assert (await cache.get_cache_status()).model_dump() == {
-        "implementation": "InMemory", "items_in_cache": 3,
+        "implementation": cache.implementation_name, "items_in_cache": 3,
     }
 
     await cache.delete("/articles/one/", ExportType.MD)
@@ -95,3 +96,66 @@ async def test_disk_cache_keeps_export_state_and_html_independent(tmp_path, monk
 
     await states.delete_all()
     assert await exports.get_html("article", False) is not None
+
+
+async def test_disk_cache_requires_directory(monkeypatch):
+    monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", "")
+    cache = DiskCache(0, "TEST_CACHE")
+
+    with pytest.raises(ValueError, match="DISK_CACHE_DIR"):
+        await cache.init()
+
+
+async def test_disk_cache_persists_text_and_binary_entries(tmp_path, monkeypatch):
+    monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", str(tmp_path / "cache"))
+    cache = create_cache(0, "TEST_CACHE", "disk")
+    await cache.init()
+    assert (await cache.get_cache_status()).model_dump() == {
+        "implementation": "DiskCache",
+        "items_in_cache": 0,
+    }
+
+    await cache.set_md("/article/", False, "Überblick")
+    await cache.set_pdf("article", b"full\x00\xff", "full.pdf")
+    await cache.set_pdf("/article/", b"section\x00\x80", "section.pdf", "/intro/")
+    await cache.close()
+
+    reopened = DiskCache(0, "TEST_CACHE")
+    await reopened.init()
+    assert await reopened.get_md("article", False) == "Überblick"
+    assert await reopened.get_pdf("article") == (b"full\x00\xff", "full.pdf")
+    assert await reopened.get_pdf("article", "intro") == (b"section\x00\x80", "section.pdf")
+    assert await reopened.get_pdf("article", "missing") is None
+    assert (await reopened.get_cache_status()).items_in_cache == 3
+
+
+async def test_disk_cache_deletes_binary_payloads(tmp_path, monkeypatch):
+    monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", str(tmp_path))
+    cache = DiskCache(0, "TEST_CACHE")
+    await cache.init()
+    files_dir = tmp_path / "TEST_CACHE" / "files"
+
+    await cache.set_pdf("article", b"full", "full.pdf")
+    await cache.set_pdf("article", b"section", "section.pdf", "intro")
+    await cache.set_zip("article", b"archive", "article.zip")
+    await cache.set_pdf("article/child", b"child", "child.pdf")
+    assert sorted(file.read_bytes() for file in files_dir.iterdir()) == [
+        b"archive", b"child", b"full", b"section",
+    ]
+
+    await cache.delete("/article/", ExportType.PDF)
+    assert await cache.get_pdf("article") is None
+    assert await cache.get_pdf("article", "intro") is None
+    assert await cache.get_zip("article") == (b"archive", "article.zip")
+    assert sorted(file.read_bytes() for file in files_dir.iterdir()) == [b"archive", b"child"]
+    assert (await cache.get_cache_status()).items_in_cache == 2
+
+    await cache.delete("article", None)
+    assert await cache.get_zip("article") is None
+    assert await cache.get_pdf("article/child") == (b"child", "child.pdf")
+    assert [file.read_bytes() for file in files_dir.iterdir()] == [b"child"]
+
+    await cache.delete_all()
+    assert await cache.get_pdf("article/child") is None
+    assert list(files_dir.iterdir()) == []
+    assert (await cache.get_cache_status()).items_in_cache == 0
