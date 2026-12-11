@@ -25,7 +25,7 @@ class DiskCache(CacheInterface):
             return os.path.join(self.files_cache_dir, key + ".entry")
         return os.path.join(self.cache_dir, key + ".txt")
 
-    async def init(self):
+    async def _init(self):
         if not StorageConfig.DISK_CACHE_DIR:
             raise ValueError("DISK_CACHE_DIR is not set in the environment variables")
 
@@ -33,6 +33,9 @@ class DiskCache(CacheInterface):
         os.makedirs(self.cache_dir, exist_ok=True)
         self.files_cache_dir = os.path.join(self.cache_dir, "files")
         os.makedirs(self.files_cache_dir, exist_ok=True)
+
+    async def _close(self):
+        pass
 
     def _write_entry(self, filepath: str, *parts: bytes) -> None:
         temporary_path = None

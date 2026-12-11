@@ -9,7 +9,7 @@ class InMemoryCache(CacheInterface):
     _data: dict[tuple[str, ExportType, str], str]
     _max_cache_size: int = 100
 
-    async def init(self) -> None:
+    async def _init(self) -> None:
         self._data = {}
 
     async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
@@ -33,6 +33,9 @@ class InMemoryCache(CacheInterface):
 
     async def _delete_all(self) -> None:
         self._data.clear()
+
+    async def _close(self) -> None:
+        pass
 
     async def get_cache_status(self) -> CacheStatus:
         return CacheStatus(implementation=self.implementation_name, items_in_cache=len(self._data))

@@ -102,6 +102,50 @@ async def test_disk_cache_keeps_export_state_and_html_independent(tmp_path, monk
     assert await exports.get_html("article", False) is not None
 
 
+async def test_disk_cache_cleans_existing_entries_on_startup(tmp_path, monkeypatch):
+    monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", str(tmp_path))
+    previous = DiskCache(0, "TEST_CACHE")
+    await previous.init()
+    await previous.set_md("article", False, "stale")
+    await previous.set_pdf("article", b"stale", "article.pdf")
+    await previous.close()
+
+    cache = DiskCache(0, "TEST_CACHE", clean_on_restart=True)
+    await cache.init()
+
+    assert await cache.get_md("article", False) is None
+    assert await cache.get_pdf("article") is None
+
+
+async def test_disk_cache_cleans_entries_on_shutdown(tmp_path, monkeypatch):
+    monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", str(tmp_path))
+    cache = DiskCache(0, "TEST_CACHE", clean_on_restart=True)
+    await cache.init()
+    await cache.set_md("article", False, "cached")
+    await cache.set_pdf("article", b"cached", "article.pdf")
+    await cache.close()
+
+    reopened = DiskCache(0, "TEST_CACHE")
+    await reopened.init()
+
+    assert await reopened.get_md("article", False) is None
+    assert await reopened.get_pdf("article") is None
+
+
+async def test_cache_closes_and_logs_when_shutdown_cleanup_fails(mocker, caplog):
+    cache = InMemoryCache(0, "TEST_CACHE", clean_on_restart=True)
+    await cache.init()
+    delete_all = mocker.patch.object(cache, "_delete_all", side_effect=OSError("cleanup failed"))
+    close = mocker.patch.object(cache, "_close")
+
+    await cache.close()
+
+    delete_all.assert_awaited_once()
+    close.assert_awaited_once()
+    assert "Failed to clean up cache entries" in caplog.text
+    assert "OSError: cleanup failed" in caplog.text
+
+
 async def test_disk_cache_requires_directory(monkeypatch):
     monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", "")
     cache = DiskCache(0, "TEST_CACHE")
@@ -112,7 +156,7 @@ async def test_disk_cache_requires_directory(monkeypatch):
 
 async def test_disk_cache_persists_text_and_binary_entries(tmp_path, monkeypatch):
     monkeypatch.setattr(StorageConfig, "DISK_CACHE_DIR", str(tmp_path / "cache"))
-    cache = create_cache(0, "TEST_CACHE", "disk")
+    cache = create_cache(0, "TEST_CACHE", False, "disk")
     await cache.init()
     assert (await cache.get_cache_status()).model_dump() == {
         "implementation": "DiskCache",

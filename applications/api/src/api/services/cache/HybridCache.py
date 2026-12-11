@@ -6,7 +6,7 @@ class HybridCache(CacheInterface):
     file_cache: CacheInterface
     string_cache: CacheInterface
 
-    async def init(self):
+    async def _init(self):
         if StorageConfig.HYBRID_CACHE_FILE_BACKEND == "hybrid" or StorageConfig.HYBRID_CACHE_STRING_BACKEND == "hybrid":
             raise ValueError("HybridCache does not support hybrid backends")
 
@@ -19,10 +19,10 @@ class HybridCache(CacheInterface):
         from api.services.cache import create_cache
 
         self.string_cache = create_cache(
-            self.cache_id, self.cache_name + "-string", StorageConfig.HYBRID_CACHE_STRING_BACKEND
+            self.cache_id, self.cache_name + "-string", False, StorageConfig.HYBRID_CACHE_STRING_BACKEND
         )
         self.file_cache = create_cache(
-            self.cache_id, self.cache_name + "-file", StorageConfig.HYBRID_CACHE_FILE_BACKEND
+            self.cache_id, self.cache_name + "-file", False, StorageConfig.HYBRID_CACHE_FILE_BACKEND
         )
         await self.string_cache.init()
         await self.file_cache.init()
@@ -59,6 +59,6 @@ class HybridCache(CacheInterface):
         ).items_in_cache
         return CacheStatus(implementation=self.implementation_name, items_in_cache=number_of_items)
 
-    async def close(self) -> None:
+    async def _close(self) -> None:
         await self.string_cache.close()
         await self.file_cache.close()

@@ -30,7 +30,7 @@ class PloneFilecache(CacheInterface):
     implementation_name: str = "PloneFilecache"
     httpx_client: httpx.Client
 
-    async def init(self):
+    async def _init(self):
         logger.warning("PloneFilecache is deprecated and untested. Use with caution.")
         if (
             StorageConfig.PLONE_CACHE_USER is None
@@ -61,6 +61,9 @@ class PloneFilecache(CacheInterface):
                 json={"@type": "Folder", "id": self.cache_name, "title": self.cache_name},
             )
         response.raise_for_status()
+
+    async def _close(self) -> None:
+        self.httpx_client.close()
 
     async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
         logger.warning("Plone cache is not meant for non-file content. Please use hybrid cache to improve performance.")

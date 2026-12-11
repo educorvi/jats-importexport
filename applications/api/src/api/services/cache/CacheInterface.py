@@ -1,12 +1,15 @@
 import abc
 import base64
 import json
+import logging
 from enum import Enum
 from typing import TypedDict
 
 from jats_classes import Front
 from prometheus_client import Counter
 from pydantic import BaseModel, TypeAdapter
+
+logger = logging.getLogger(__name__)
 
 EXPORT_CACHE_REQUESTS = Counter(
     "vur_hub_export_cache_requests_total",
@@ -51,15 +54,17 @@ class CacheStatus(BaseModel):
 class CacheInterface(abc.ABC):
     cache_id: int
     cache_name: str
+    clean_on_restart: bool
 
     @property
     @abc.abstractmethod
     def implementation_name(self) -> str:
         raise NotImplementedError
 
-    def __init__(self, cache_id: int, cache_name: str):
+    def __init__(self, cache_id: int, cache_name: str, clean_on_restart: bool = False):
         self.cache_id = cache_id
         self.cache_name = cache_name
+        self.clean_on_restart = clean_on_restart
 
     @staticmethod
     def __clean_path(path: str):
@@ -125,10 +130,26 @@ class CacheInterface(abc.ABC):
         raise NotImplementedError
 
     async def init(self) -> None:
-        pass
+        await self._init()
+        if self.clean_on_restart:
+            await self._delete_all()
+
+    @abc.abstractmethod
+    async def _init(self):
+        raise NotImplementedError
 
     async def close(self) -> None:
-        pass
+        try:
+            if self.clean_on_restart:
+                await self._delete_all()
+        except Exception:
+            logger.exception("Failed to clean up cache entries")
+        finally:
+            await self._close()
+
+    @abc.abstractmethod
+    async def _close(self):
+        raise NotImplementedError
 
     async def get_html(self, path: str, edit_links: bool, sub_path: str = "") -> HtmlData | None:
         export_type = ExportType.HTML_EDIT_LINKS if edit_links else ExportType.HTML
