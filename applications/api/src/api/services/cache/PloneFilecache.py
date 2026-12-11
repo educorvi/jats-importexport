@@ -10,7 +10,7 @@ import httpx
 
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface, CacheStatus, ExportType
-from api.services.cache.Common import get_cache_key, get_path_prefix
+from api.services.cache.Common import get_cache_key, get_path_and_export_type_prefix, get_path_prefix
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +132,10 @@ class PloneFilecache(CacheInterface):
         response.raise_for_status()
 
     async def _delete(self, path: str, export_type: ExportType | None) -> None:
-        prefix = get_path_prefix(path)
+        if export_type is None:
+            prefix = get_path_prefix(path)
+        else:
+            prefix = get_path_and_export_type_prefix(path, export_type)
         await self._delete_matching(
             f"{self.full_url}@search",
             prefix,

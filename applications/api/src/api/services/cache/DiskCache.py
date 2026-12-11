@@ -42,8 +42,9 @@ class DiskCache(CacheInterface):
                 for part in parts:
                     file.write(part)
             os.replace(temporary_path, filepath)
-        except OSError:
-            logger.exception("Error writing cache entry %s", filepath)
+        except OSError as e:
+            e.add_note(f"Error writing cache entry {filepath}")
+            raise
         finally:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
