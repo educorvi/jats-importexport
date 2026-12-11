@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import cast, override
 
 from lxml import etree
+from shared.XMLParser import create_xml_parser
 
 from jats_classes.common import clean_string, clean_string_and_repair, try_repair_mojibake, try_repair_mojibake_element
 from jats_classes.JATSClassInterface import JATSClassInterface
@@ -253,7 +254,7 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
         try:
             root = etree.fromstring(
                 f"<root>{raw_xml}</root>",
-                parser=etree.XMLParser(recover=True, resolve_entities=False),
+                parser=create_xml_parser(),
             )
         except etree.XMLSyntaxError as e:
             logger.warning(f"Could not parse {location} XML to replace media links: {e}")

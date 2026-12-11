@@ -7,6 +7,7 @@ requires-python = ">=3.13"
 dependencies = [
     "lxml>=5.0",
     "xmlschema>=4.3.1",
+    "shared"
 ]
 
 [dependency-groups]
@@ -23,3 +24,6 @@ build-backend = "uv_build"
 [[tool.uv.index]]
 name = "uvc-plone"
 url = "https://pypi.bg-kooperation.de"
+
+[tool.uv.sources]
+shared = {workspace = true}

@@ -17,6 +17,7 @@ dependencies = [
     "valkey[libvalkey]",
     "httpx>=0.28.1, < 1",
     "beautifulsoup4~=4.15.0",
+    "shared",
 ]
 
 [project.scripts]
@@ -33,6 +34,7 @@ dev = [
 jats-classes = {workspace = true}
 jats-exporters = {workspace = true}
 jats-storage-adapters = {workspace = true}
+shared = {workspace = true}
 
 [tool.uv]
 package = true
