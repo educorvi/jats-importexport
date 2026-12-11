@@ -2,6 +2,7 @@ import logging
 
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface
+from api.services.cache.HybridCache import HybridCache
 from api.services.cache.InMemoryCache import InMemoryCache
 from api.services.cache.PloneFilecache import PloneFilecache
 from api.services.cache.ValKeyCache import ValKeyCache
@@ -9,20 +10,25 @@ from api.services.cache.ValKeyCache import ValKeyCache
 logger = logging.getLogger(__name__)
 
 
-def __create_cache(cache_id: int, cache_name: str) -> CacheInterface:
-    match StorageConfig.CACHE_IMPLEMENTATION:
+def create_cache(
+    cache_id: int, cache_name: str, cache_implementation: str = StorageConfig.CACHE_IMPLEMENTATION
+) -> CacheInterface:
+    match cache_implementation:
         case "valkey":
             logger.info(f"Using ValKey cache implementation for cache {cache_id}")
             return ValKeyCache(cache_id, cache_name)
         case "inmemory":
             logger.info(f"Using InMemory cache implementation for cache {cache_id}")
             return InMemoryCache(cache_id, cache_name)
-        case "plone_filecache":
+        case "plone":
             logger.info(f"Using PloneFilecache cache implementation for cache {cache_id}")
             return PloneFilecache(cache_id, cache_name)
+        case "hybrid":
+            logger.info(f"Using Hybrid cache implementation for cache {cache_id}")
+            return HybridCache(cache_id, cache_name)
         case _:
             raise ValueError(
-                f'Invalid cache implementation "{StorageConfig.CACHE_IMPLEMENTATION}". Supported options: inmemory, valkey, plone_filecache'  # noqa: E501
+                f'Invalid cache implementation "{cache_implementation}". Supported options: inmemory, valkey, plone'  # noqa: E501
             )
 
 
@@ -45,7 +51,7 @@ async def close_caches():
             logger.exception(e)
 
 
-EXPORT_CACHE = __create_cache(StorageConfig.VALKEY_DB_EXPORT, "EXPORT_CACHE")
-EXPORT_STATE_CACHE = __create_cache(StorageConfig.VALKEY_DB_EXPORT_STATE, "EXPORT_STATE_CACHE")
-PARTIAL_EXPORT_CACHE = __create_cache(StorageConfig.VALKEY_DB_EXPORT_PARTIAL, "PARTIAL_EXPORT_CACHE")
+EXPORT_CACHE = create_cache(StorageConfig.VALKEY_DB_EXPORT, "EXPORT_CACHE")
+EXPORT_STATE_CACHE = create_cache(StorageConfig.VALKEY_DB_EXPORT_STATE, "EXPORT_STATE_CACHE")
+PARTIAL_EXPORT_CACHE = create_cache(StorageConfig.VALKEY_DB_EXPORT_PARTIAL, "PARTIAL_EXPORT_CACHE")
 ALL_CACHES = [EXPORT_CACHE, EXPORT_STATE_CACHE, PARTIAL_EXPORT_CACHE]

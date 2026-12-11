@@ -1,0 +1,57 @@
+from api.config import StorageConfig
+from api.services.cache.CacheInterface import CacheInterface, CacheStatus, ExportType
+
+
+class HybridCache(CacheInterface):
+    file_cache: CacheInterface
+    string_cache: CacheInterface
+
+    async def init(self):
+        if not StorageConfig.HYBRID_CACHE_FILE_BACKEND or not StorageConfig.HYBRID_CACHE_STRING_BACKEND:
+            raise ValueError("HybridCache requires both file and string cache backends to be configured")
+        from api.services.cache import create_cache
+
+        self.string_cache = create_cache(
+            self.cache_id, self.cache_name + "-string", StorageConfig.HYBRID_CACHE_STRING_BACKEND
+        )
+        self.file_cache = create_cache(
+            self.cache_id, self.cache_name + "-file", StorageConfig.HYBRID_CACHE_FILE_BACKEND
+        )
+        await self.string_cache.init()
+        await self.file_cache.init()
+
+    @property
+    def implementation_name(self) -> str:
+        return f"HybridCache (file_cache={self.file_cache.implementation_name}, string_cache={self.string_cache.implementation_name})"  # noqa: E501
+
+    async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
+        return await self.string_cache._get(path, export_type, sub_path)
+
+    async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
+        await self.string_cache._set(path, export_type, value, sub_path)
+
+    async def _get_file(self, path: str, export_type: ExportType, sub_path: str = "") -> tuple[bytes, str] | None:
+        return await self.file_cache._get_file(path, export_type, sub_path)
+
+    async def _set_file(
+        self, path: str, export_type: ExportType, content: bytes, filename: str, sub_path: str = ""
+    ) -> None:
+        await self.file_cache._set_file(path, export_type, content, filename, sub_path)
+
+    async def _delete(self, path: str, export_type: ExportType | None) -> None:
+        await self.string_cache._delete(path, export_type)
+        await self.file_cache._delete(path, export_type)
+
+    async def _delete_all(self) -> None:
+        await self.string_cache._delete_all()
+        await self.file_cache._delete_all()
+
+    async def get_cache_status(self) -> CacheStatus:
+        number_of_items = (await self.file_cache.get_cache_status()).items_in_cache + (
+            await self.string_cache.get_cache_status()
+        ).items_in_cache
+        return CacheStatus(implementation=self.implementation_name, items_in_cache=number_of_items)
+
+    async def close(self) -> None:
+        await self.string_cache.close()
+        await self.file_cache.close()
