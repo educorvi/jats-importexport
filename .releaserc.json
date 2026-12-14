@@ -37,6 +37,12 @@
       }
     ],
     [
+      "@semantic-release/exec",
+      {
+        "prepareCmd": "python3 -m pip install --upgrade 'twine>=7,<8' packaging && python3 -m twine check packages/api-client/dist/*"
+      }
+    ],
+    [
       "@semantic-release/github",
       {
         "assets": [
