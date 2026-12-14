@@ -2,6 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from fastapi.responses import JSONResponse
 
 from api.models import AsyncExportAccepted, HtmlDocumentResponse
+from api.services.cache.CacheInterface import ExportState, ExportType
 from api.services.common import resolve_path
 from api.services.export_async.export_async import (
     async_export_status,
@@ -9,7 +10,6 @@ from api.services.export_async.export_async import (
     pdf_export_async,
     zip_export_async,
 )
-from api.services.keyval_implementations import ExportState, ExportType
 
 router = APIRouter(prefix="/export/async", tags=["Export Async"])
 

@@ -5,7 +5,8 @@ import pytest
 from api.models import HtmlDocumentResponse
 from api.routers.export_async import router
 from api.services.export_async.export_async import async_export_status, html_export_async, pdf_export_async
-from api.services.keyval_implementations import EXPORT_CACHE, EXPORT_STATE_CACHE, ExportState, ExportType
+from api.services.cache import EXPORT_CACHE, EXPORT_STATE_CACHE
+from api.services.cache.CacheInterface import  ExportState, ExportType
 
 
 @pytest.mark.parametrize("include_edit_links", [False, True])

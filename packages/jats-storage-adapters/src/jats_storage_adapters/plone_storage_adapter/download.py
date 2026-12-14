@@ -25,6 +25,7 @@ from jats_classes import (
 )
 from jats_classes.section import Glossary, RefList
 from lxml import etree
+from shared.XMLParser import create_xml_parser
 
 from ..errors import DuplicateException, InternalError, PathNotFoundExpection
 from ..interface import EDIT_PI
@@ -60,6 +61,7 @@ REVIEW_STATE_MAPPING: dict[str, str] = {
 DEFAULT_REVIEW_STATE: str = "draft"
 
 _XLINK_NS = "http://www.w3.org/1999/xlink"
+_MML_NS = "http://www.w3.org/1998/Math/MathML"
 _XLINK_HREF = f"{{{_XLINK_NS}}}href"
 _XLINK_TITLE = f"{{{_XLINK_NS}}}title"
 _XLINK_SHOW = f"{{{_XLINK_NS}}}show"
@@ -438,9 +440,18 @@ class PloneDownloadService:
         if not section.content_raw:
             return
 
+        namespace_declarations = ""
+        if "mml:" in section.content_raw and "xmlns:mml" not in section.content_raw:
+            namespace_declarations += f' xmlns:mml="{_MML_NS}"'
+        if "xlink:" in section.content_raw and "xmlns:xlink" not in section.content_raw:
+            namespace_declarations += f' xmlns:xlink="{_XLINK_NS}"'
+
         try:
-            parser = etree.XMLParser(recover=True, resolve_entities=False)
-            root = etree.fromstring(f"<root>{section.content_raw}</root>", parser=parser)
+            parser = create_xml_parser()
+            root = etree.fromstring(
+                f"<root{namespace_declarations}>{section.content_raw}</root>",
+                parser=parser,
+            )
         except etree.XMLSyntaxError as exc:
             logger.warning(f"Could not parse section content for link candidates: {exc}")
             return
@@ -500,9 +511,9 @@ class PloneDownloadService:
             else:
                 ref_child.tail = text
 
-        rendered = etree.tostring(root, encoding="unicode")
-        # Strip the wrapping <root ...> ... </root> that was only added for parsing.
-        section.content_raw = re.sub(r"^<root\b[^>]*>|</root>$", "", rendered)
+        section.content_raw = (root.text or "") + "".join(
+            etree.tostring(child, encoding="unicode", with_tail=True) for child in root
+        )
 
     def __find_and_replace_link_candidates(self, part: Article | Body | Back | GenericSection, front: Front):
         article_id = front.article_id

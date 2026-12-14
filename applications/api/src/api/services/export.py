@@ -22,8 +22,9 @@ from api.models import (
     MetadataResponse,
     PdfVariantEnum,
 )
+from api.services.cache import EXPORT_CACHE
+from api.services.cache.CacheInterface import ExportType
 from api.services.common import get_adapter_instance, get_media_downloader, pdf_replace_media_links_callback
-from api.services.keyval_implementations import EXPORT_CACHE, ExportType
 
 JATS_EXPORTER = JatsExporter()
 HTML_EXPORTER = HtmlExporter()

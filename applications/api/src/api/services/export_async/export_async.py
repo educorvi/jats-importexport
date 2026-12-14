@@ -4,8 +4,9 @@ import prometheus_client
 from fastapi import BackgroundTasks
 
 from api.models import HtmlDocumentResponse
+from api.services.cache import EXPORT_CACHE, EXPORT_STATE_CACHE
+from api.services.cache.CacheInterface import ExportState, ExportType
 from api.services.export import html_export, pdf_export, zip_export
-from api.services.keyval_implementations import EXPORT_CACHE, EXPORT_STATE_CACHE, ExportState, ExportType
 
 logger = logging.getLogger(__name__)
 
