@@ -1,4 +1,4 @@
-API_VERSION=$(shell python3 -c "import sys; sys.path.insert(0, 'applications/api/src'); from api.config import APIConfig; print(APIConfig.API_VERSION)")
+API_VERSION=$(shell uv run --frozen --package api python -c 'from api.config import APIConfig; print(APIConfig.API_VERSION)')
 
 ccred=\033[0;31m
 ccyellow=\033[0;33m
@@ -73,12 +73,13 @@ get-api-version:
 build-image-%: check_dependency_docker
 	docker buildx build --platform linux/amd64 . -t ghcr.io/educorvi/jats-importexport:$*
 
-build-image: build-image-latest build-image-$(API_VERSION)
+.SECONDEXPANSION:
+build-image: build-image-latest build-image-$$(API_VERSION)
 
 push-image-%: check_dependency_docker build-image-%
 	docker push ghcr.io/educorvi/jats-importexport:$*
 
-push-image: push-image-latest push-image-$(API_VERSION)
+push-image: push-image-latest push-image-$$(API_VERSION)
 
 sbom: check_dependency_uv
 	uv run cyclonedx-py venv > sbom.json
