@@ -89,7 +89,7 @@ class PloneDownloadService:
 
         external_url = os.environ.get("PLONE_EXTERNAL_URL")
         if external_url is None:
-            logger.warning("PLONE_EXTERNAL_URL environment variable is not set, defaulting to PLONE_BASE_URL")
+            logger.debug("PLONE_EXTERNAL_URL environment variable is not set, defaulting to PLONE_BASE_URL")
             external_url = base_url
         self.external_url = external_url.rstrip("/")
 
