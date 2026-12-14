@@ -181,6 +181,26 @@ def test_replace_media_links_in_label_title_raw():
 	assert converted_urls == ["media.png"]
 
 
+def test_replace_media_links_in_content_with_article_namespaces():
+	section = Section(
+		sec_type=None,
+		label_title_raw="<title>Section title</title>",
+		content_raw=(
+			'<p><graphic xlink:href="media.png"/>'
+			"<mml:math><mml:mi>x</mml:mi></mml:math></p>"
+		),
+		section_id=None,
+		sections=[],
+	)
+	section.replace_media_links(lambda url, _media: f"converted/{url}")
+
+	root = etree.fromstring(section.content_raw)
+	graphic = root.find(".//graphic")
+	assert graphic is not None
+	assert graphic.get("{http://www.w3.org/1999/xlink}href") == "converted/media.png"
+	assert root.find(".//{http://www.w3.org/1998/Math/MathML}math") is not None
+
+
 def test_body_moves_stray_content_into_leading_section():
 	body_elem = etree.fromstring(f"<body>{BODY_WITH_STRAY_CONTENT}</body>")
 	body = Body.from_xml_element(body_elem)

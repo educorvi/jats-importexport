@@ -20,6 +20,7 @@ from jats_classes.JATSClassInterface import JATSClassInterface
 logger = logging.getLogger(__name__)
 
 XLINK_NAMESPACE = "http://www.w3.org/1999/xlink"
+MML_NAMESPACE = "http://www.w3.org/1998/Math/MathML"
 XLINK_HREF_ATTRIBUTE = f"{{{XLINK_NAMESPACE}}}href"
 XLINK_HREF_LITERAL = "xlink:href"
 ASSET_ELEMENT_TAGS = frozenset({"graphic", "inline-graphic", "media"})
@@ -251,9 +252,15 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
         Only elements of ``ASSET_ELEMENT_TAGS`` are considered, so hrefs of link elements
         (``ext-link``, ``uri``, ``related-article``, ...) are not mistaken for assets.
         """
+        namespace_declarations = ""
+        if "mml:" in raw_xml and "xmlns:mml" not in raw_xml:
+            namespace_declarations += f' xmlns:mml="{MML_NAMESPACE}"'
+        if "xlink:" in raw_xml and "xmlns:xlink" not in raw_xml:
+            namespace_declarations += f' xmlns:xlink="{XLINK_NAMESPACE}"'
+
         try:
             root = etree.fromstring(
-                f"<root>{raw_xml}</root>",
+                f"<root{namespace_declarations}>{raw_xml}</root>",
                 parser=create_xml_parser(),
             )
         except etree.XMLSyntaxError as e:
