@@ -12,6 +12,7 @@ from typing import override
 
 import xmlschema
 from lxml import etree
+from shared.XMLParser import create_xml_parser
 
 from .Article import Article
 from .JATSClassInterface import JATSClassInterface
@@ -63,7 +64,7 @@ class JATSDocument(JATSClassInterface):
             if errors:
                 details = "\n".join(f"{path or '/'}: {reason}" for path, reason in errors)
                 raise ValueError(f"XML is not valid according to the XSD:\n{details}")
-        parser = etree.XMLParser(remove_pis=False, remove_comments=False)
+        parser = create_xml_parser()
         tree = etree.parse(BytesIO(xml_content.encode("utf-8")), parser=parser)
         root = tree.getroot()
         if root.tag != "article":
