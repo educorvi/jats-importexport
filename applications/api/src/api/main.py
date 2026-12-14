@@ -11,12 +11,11 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from api.services.keyval_implementations import close_caches, init_caches
-
 from .auth import require_permission
 from .config import APIConfig
 from .logging import setup_logging
 from .routers import cache_management, export, export_async, export_partial, list, media, modify, status, upload
+from .services.cache import close_caches, init_caches
 
 logger = logging.getLogger(__name__)
 
