@@ -40,15 +40,15 @@ RUN mkdir -p /micro-root \
 
 # Stage 2: lean runtime image
 FROM rockylinux/rockylinux:10-ubi-micro AS runtime
+ARG BUILD_TIME=unknown
+ARG BUILD_VERSION=unknown
+ARG BUILD_COMMIT=unknown
+ARG BUILD_BRANCH=unknown
 
 # WeasyPrint system dependencies
 COPY --from=packages /micro-root/ /
 COPY --from=builder /opt/uv-python /opt/uv-python
 
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PATH="/app/.venv/bin:$PATH" \
-    API_RELOAD=false
 
 WORKDIR /app
 
@@ -59,6 +59,15 @@ RUN groupadd --gid 1001 appgroup && \
 COPY --from=builder --chown=appuser:appgroup /app/.venv /app/.venv
 
 USER appuser
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PATH="/app/.venv/bin:$PATH" \
+    API_RELOAD=false \
+    BUILD_TIME=$BUILD_TIME \
+    BUILD_VERSION=$BUILD_VERSION \
+    BUILD_COMMIT=$BUILD_COMMIT \
+    BUILD_BRANCH=$BUILD_BRANCH
 
 EXPOSE 8000
 EXPOSE 8222

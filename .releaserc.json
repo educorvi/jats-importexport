@@ -1,0 +1,57 @@
+{
+  "branches": [
+    {
+      "name": "release/latest",
+      "channel": "latest"
+    },
+    {
+      "name": "release/beta",
+      "prerelease": "beta",
+      "channel": "beta"
+    }
+  ],
+
+  "plugins": [
+    "@semantic-release/commit-analyzer",
+    "@semantic-release/release-notes-generator",
+    [
+      "@semantic-release/changelog",
+      {
+        "changelogFile": "CHANGELOG.md"
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "verifyConditionsCmd": "make --help",
+        "prepareCmd": "make generate-client BUILD_VERSION=${nextRelease.version}"
+      }
+    ],
+    [
+      "semantic-release-pypi",
+      {
+        "envDir": false,
+        "srcDir": "packages/api-client",
+        "repoUrl": "https://pypi2.bg-kooperation.de/",
+        "skipIfConflict": true
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "prepareCmd": "python3 -m pip install --upgrade 'twine>=7,<8' packaging && python3 -m twine check packages/api-client/dist/*"
+      }
+    ],
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          "CHANGELOG.md",
+          "sbom.json",
+          "applications/api/openapi.json"
+        ]
+      }
+    ],
+    "semantic-release-export-data"
+  ]
+}

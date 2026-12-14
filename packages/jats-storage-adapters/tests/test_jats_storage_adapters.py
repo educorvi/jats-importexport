@@ -2,6 +2,7 @@ import os
 from datetime import UTC, datetime
 
 import httpx
+from lxml import etree
 from jats_classes import (
     AppendixGroup,
     Article,
@@ -675,3 +676,39 @@ def make_article_with_content(content_raw: str) -> Article:
         sections=[],
     )
     return Article(front=Front.empty(), body=Body(sections=[section]), back=None)
+
+
+def test_link_candidate_detection_with_article_namespaces(clean_env, mocker):
+    os.environ["IEH_BASE_URL"] = "http://ieh.example.test"
+    with httpx.Client() as client:
+        service = PloneDownloadService("http://plone.example.test/Plone", client)
+        mocker.patch.object(
+            service,
+            "_PloneDownloadService__get_href_from_article_id",
+            return_value="https://plone.example.test/articles/123",
+        )
+        section = Section(
+            sec_type="main",
+            label_title_raw="<title>Main</title>",
+            content_raw=(
+                '<p>DGUV Information 123-456 '
+                '<ext-link xlink:href="https://example.test">Link</ext-link></p>'
+                "<p><mml:math><mml:mi>x</mml:mi></mml:math></p>"
+            ),
+            section_id="sec1",
+            sections=[],
+        )
+
+        service._PloneDownloadService__find_and_replace_links_in_section(None, "de", section)
+
+        root = etree.fromstring(
+            f'<root xmlns:mml="http://www.w3.org/1998/Math/MathML" '
+            f'xmlns:xlink="http://www.w3.org/1999/xlink">{section.content_raw}</root>'
+        )
+        article_link = root.xpath(
+            './/ext-link[@xlink:href="https://plone.example.test/articles/123"]',
+            namespaces={"xlink": "http://www.w3.org/1999/xlink"},
+        )
+        assert len(article_link) == 1
+        assert article_link[0].text == "DGUV Information 123-456"
+        assert root.find(".//{http://www.w3.org/1998/Math/MathML}math") is not None

@@ -1,6 +1,6 @@
 from .base import get_jats_doc
 
-ARTICLE_CATEGORIES = """<article-categories xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink">
+_ARTICLE_CATEGORIES_XML = """<article-categories xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink">
     <subj-group>
         <subject>Fachbereich</subject>
         <subj-group>
@@ -8,6 +8,15 @@ ARTICLE_CATEGORIES = """<article-categories xmlns:mml="http://www.w3.org/1998/Ma
         </subj-group>
     </subj-group>
 </article-categories>"""
+
+# The bundled JATS DTD supplies these namespace declarations on the article.
+ARTICLE_CATEGORIES = _ARTICLE_CATEGORIES_XML.replace(
+    ">",
+    ' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
+    ' xmlns:ali="http://www.niso.org/schemas/ali/1.0/"'
+    ' xmlns:oasis="http://www.niso.org/standards/z39-96/ns/oasis-exchange/table">',
+    1,
+)
 
 _COMPLETE_FRONT = f"""<journal-meta>
     <journal-id>journal-123</journal-id>
@@ -31,7 +40,7 @@ _COMPLETE_FRONT = f"""<journal-meta>
 </journal-meta>
 <article-meta>
     <article-id pub-id-type="publisher-id">article-123</article-id>
-    {ARTICLE_CATEGORIES}
+    {_ARTICLE_CATEGORIES_XML}
     <title-group>
         <article-title>Readable <italic>JATS</italic> Front</article-title>
         <subtitle>First subtitle</subtitle>
