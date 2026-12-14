@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - "release/*"
+  workflow_dispatch:
+
+permissions:
+  pages: write
+  contents: write
+  issues: write
+  pull-requests: write
+  packages: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: "true"
+      - name: Setup NodeJS
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Install dependencies
+        run: make install
+
+      - name: Generate SBOM
+        run: make sbom.json
+
+      - run: |
+          # Keep the PyPI plugin's pip and python3 in the same environment.
+          .venv/bin/python -m venv "$RUNNER_TEMP/release-venv"
+          export PATH="$RUNNER_TEMP/release-venv/bin:$PATH"
+          npx --yes --package semantic-release@25 --package @semantic-release/changelog@6 --package semantic-release-export-data@1 --package semantic-release-pypi@5.3.0 --package @semantic-release/exec semantic-release
+        name: Release
+        id: get-next-version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYPI_USERNAME: ${{ secrets.PYPI_USERNAME }}
+          PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
+
+    outputs:
+      new-release-published: ${{ steps.get-next-version.outputs.new-release-published }}
+      new-release-version: ${{ steps.get-next-version.outputs.new-release-version }}
+      new-release-git-tag: ${{ steps.get-next-version.outputs.new-release-git-tag }}
+
+  build-container:
+    needs: release
+    if: needs.release.outputs.new-release-published == 'true'
+    uses: ./.github/workflows/build-container.yml
+    with:
+      version: ${{ needs.release.outputs.new-release-version }}
+    permissions:
+      packages: write
+      id-token: write
+      contents: read
+
+  merge-release-latest:
+    needs: release
+    if: needs.release.outputs.new-release-published == 'true' && github.ref == 'refs/heads/release/latest'
+    uses: ./.github/workflows/merge-release-latest.yaml
+    permissions:
+      contents: write
