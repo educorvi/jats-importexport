@@ -5,8 +5,6 @@ from fastapi import HTTPException
 
 from api.services.common import get_adapter_instance
 
-adapter_instance = get_adapter_instance()
-
 
 async def list_articles(
     fachbereiche: list[str] | None = None,
@@ -18,6 +16,7 @@ async def list_articles(
     batch_start: int = 0,
     batch_size: int | None = None,
 ) -> tuple[list[str], int]:
+    adapter_instance = get_adapter_instance()
     try:
         return await asyncio.to_thread(
             adapter_instance.list_articles,
@@ -35,6 +34,7 @@ async def list_articles(
 
 
 async def list_fachbereiche():
+    adapter_instance = get_adapter_instance()
     try:
         return await asyncio.to_thread(adapter_instance.list_fachbereiche)
     except Exception as e:
@@ -42,6 +42,7 @@ async def list_fachbereiche():
 
 
 async def list_fachbereiche_tree():
+    adapter_instance = get_adapter_instance()
     try:
         return await asyncio.to_thread(adapter_instance.list_fachbereiche_tree)
     except Exception as e:
@@ -49,6 +50,7 @@ async def list_fachbereiche_tree():
 
 
 async def list_sachgebiete(fachbereich: str | None = None):
+    adapter_instance = get_adapter_instance()
     try:
         return await asyncio.to_thread(adapter_instance.list_sachgebiete, fachbereich)
     except Exception as e:
