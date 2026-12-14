@@ -15,3 +15,5 @@ wheels/
 sbom.json
 
 reports
+applications/api/openapi.json
+packages/api-client
