@@ -30,6 +30,7 @@
     [
       "semantic-release-pypi",
       {
+        "envDir": false,
         "srcDir": "packages/api-client",
         "repoUrl": "https://pypi2.bg-kooperation.de/",
         "skipIfConflict": true
