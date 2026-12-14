@@ -11,7 +11,7 @@ else
 MACOS_LIB_ENV =
 endif
 
-.PHONY: install lint lint-fix format format-check typecheck test build clean build-image push-image generate-client get-api-version
+.PHONY: install lint lint-fix format format-check typecheck test build clean build-image push-image generate-client get-api-version sbom
 
 check_dependency_%:
 	@printf '$(ccyellow)%-40s' "Checking dependency $*... "
@@ -81,5 +81,6 @@ push-image-%: check_dependency_docker build-image-%
 
 push-image: push-image-latest push-image-$$(API_VERSION)
 
-sbom: check_dependency_uv
+sbom: sbom.json
+sbom.json: check_dependency_uv
 	uv run cyclonedx-py venv > sbom.json
