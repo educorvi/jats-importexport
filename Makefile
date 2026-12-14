@@ -18,7 +18,7 @@ check_dependency_%:
 	@command -v $* >/dev/null 2>&1 && echo -e "$(ccgreen)found$(ccend)" || (echo -e "$(ccred)$* is not in PATH, please install it$(ccend)" && exit 1)
 
 # Install all workspace dependencies
-install: check_dependency_uv
+install: check_dependency_uv packages/api-client/pyproject.toml
 	uv sync --all-packages --all-groups
 
 # Lint with ruff
@@ -50,14 +50,16 @@ build: check_dependency_uv
 	uv build --all-packages
 
 # Export API OpenAPI schema to JSON
+# Use the lockfile while bootstrapping the workspace's generated client.
 applications/api/openapi.json: check_dependency_uv $(shell find applications/api/src -type f)
-	$(MACOS_LIB_ENV) uv run --package api export-openapi applications/api/openapi.json
+	$(MACOS_LIB_ENV) uv run --frozen --package api export-openapi applications/api/openapi.json
 
 update-client: generate-client
+generate-client: packages/api-client/pyproject.toml
 
-generate-client: check_dependency_jq check_dependency_uvx applications/api/openapi.json
+packages/api-client/pyproject.toml: check_dependency_jq check_dependency_uvx check_dependency_java applications/api/openapi.json
 	@VERSION=$$(jq -r .info.version applications/api/openapi.json) && \
-	$(MACOS_LIB_ENV) uvx openapi-generator-cli generate -g python -i applications/api/openapi.json -o packages/api-client --additional-properties generateSourceCodeOnly=false --additional-properties packageName=jats_importexport_client --additional-properties use_path_prefixes_for_title_model_names=false --additional-properties buildSystem=setuptools --additional-properties packageVersion=$$VERSION
+	$(MACOS_LIB_ENV) uvx openapi-generator-cli generate -g python -i applications/api/openapi.json -o packages/api-client --additional-properties generateSourceCodeOnly=false --additional-properties packageName=jats_importexport_client --additional-properties use_path_prefixes_for_title_model_names=false --additional-properties buildSystem=hatchling --additional-properties packageVersion=$$VERSION
 
 # Remove build artefacts
 clean:
