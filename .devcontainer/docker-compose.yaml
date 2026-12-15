@@ -1,0 +1,6 @@
+name: jats-export-import
+services:
+  devcontainer:
+    build:
+      context: .
+      dockerfile: Dockerfile
