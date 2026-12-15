@@ -253,6 +253,7 @@ class PloneStorageAdapter(StorageAdapter):
         get_webcodes: bool = False,
         batch_start: int = 0,
         batch_size: int | None = None,
+        restrict_statuses: list[str] | None = None,
     ) -> tuple[list[str], int]:
         items, total = PloneListingService(self.base_url, self.httpx_client).list_article_items(
             fachbereiche=fachbereiche,
@@ -263,6 +264,7 @@ class PloneStorageAdapter(StorageAdapter):
             get_webcodes=get_webcodes,
             batch_start=batch_start,
             batch_size=batch_size,
+            restrict_statuses=restrict_statuses,
         )
         if get_webcodes:
             articles = [item.get("webcode") or "" for item in items]

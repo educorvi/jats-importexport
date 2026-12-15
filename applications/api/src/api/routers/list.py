@@ -1,8 +1,9 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 
+from api.auth import APIKeyLevel, Permission
 from api.config import APIConfig
 from api.models import (
     HTTP500InternalServerError,
@@ -29,6 +30,7 @@ router = APIRouter(tags=["List"], prefix="/list")
 )
 async def list_articles(
     request: Request,
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
     fachbereiche: Annotated[list[str] | None, Query()] = None,
     sachgebiete: Annotated[list[str] | None, Query()] = None,
     organisationseinheiten: Annotated[list[str] | None, Query()] = ["DGUV"],
@@ -67,6 +69,7 @@ async def list_articles(
     ] = APIConfig.LIST_BATCH_SIZE,
 ):
     articles, count = await list_service.list_articles(
+        api_key_level,
         fachbereiche,
         sachgebiete,
         organisationseinheiten,

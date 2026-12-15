@@ -213,6 +213,7 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         get_webcodes: bool = False,
         batch_start: int = 0,
         batch_size: int | None = None,
+        restrict_statuses: list[str] | None = None,
     ) -> tuple[list[str], int]:
         """List a range of articles and return it together with the total match count.
 
@@ -220,6 +221,7 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         ``get_webcodes`` determines whether to list the webcodes for the articles instead of their paths.
         ``batch_start`` is the zero-based index of the first article. A
         ``None`` ``batch_size`` requests all remaining articles.
+        ``restrict_statuses`` limits results to articles with the specified statuses. None means no restriction.
         """
         raise NotImplementedError
 
