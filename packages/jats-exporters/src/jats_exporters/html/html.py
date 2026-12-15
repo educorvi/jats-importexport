@@ -6,12 +6,16 @@ Defines exporters that process a JATSDocument into an HTML structure.
 import abc
 import os
 import re
+from html import escape
 
 from bs4 import BeautifulSoup
 from jats_classes import JATSClassInterface, JATSDocument
 from lxml import etree
+from nh3 import Cleaner
 
 from jats_exporters.jats import JatsExporter
+
+from .cleaner import HTML_CLEANER
 
 
 class HtmlExporterGeneric(metaclass=abc.ABCMeta):
@@ -24,6 +28,7 @@ class HtmlExporterGeneric(metaclass=abc.ABCMeta):
     xsl_doc: etree._ElementTree
     jats_exporter: JatsExporter
     transform: etree.XSLT
+    cleaner: Cleaner
 
     @property
     @abc.abstractmethod
@@ -37,15 +42,28 @@ class HtmlExporterGeneric(metaclass=abc.ABCMeta):
         self.xsl_doc = etree.parse(xsl_path)
         self.jats_exporter = JatsExporter()
         self.transform = etree.XSLT(self.xsl_doc)
+        self.cleaner = HTML_CLEANER
 
     def _transform(self, xml_doc: str) -> str:
         """Apply XSLT transformation to the JATS XML string and return the HTML."""
         parsed_xml_doc = etree.fromstring(xml_doc)
-        return str(self.transform(parsed_xml_doc))
+        return self._clean_result(self.transform(parsed_xml_doc))
+
+    def _clean_fragment(self, html: str) -> str:
+        # MathML is also consumed by the PDF exporter's XML parser.
+        return re.sub(
+            r"<style(?:\s[^>]*)?>.*?</style\s*>|&nbsp;",
+            lambda match: "&#160;" if match[0] == "&nbsp;" else match[0],
+            self.cleaner.clean(html),
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+
+    def _clean_result(self, result: etree._XSLTResultTree) -> str:
+        return self._clean_fragment(str(result))
 
     def _remove_doctype(self, html_content: str) -> str:
         """Remove the <!DOCTYPE html> declaration from the HTML content."""
-        return re.sub(r"<!DOCTYPE[^>]*>\s*", "", html_content, flags=re.IGNORECASE)
+        return re.sub(r"\A<!DOCTYPE[^>]*>\s*", "", html_content, flags=re.IGNORECASE)
 
     def _add_doctype(self, html_content: str) -> str:
         """Add the <!DOCTYPE html> declaration to the HTML content if not already present."""
@@ -105,3 +123,18 @@ class HtmlExporterStandalone(HtmlExporterGeneric):
     @property
     def XSL_PATH(self) -> str:
         return os.path.join(os.path.dirname(__file__), "jats-html-standalone.xsl")
+
+    def _clean_result(self, result: etree._XSLTResultTree) -> str:
+        # nh3 serializes fragments, so retain the stylesheet's document metadata here.
+        root = result.getroot()
+        language = escape(root.get("lang", "de"), quote=True)
+        title = escape(root.findtext("head/title", ""))
+        body_element = root.find("body")
+        if body_element is None:
+            raise ValueError("The standalone HTML stylesheet did not produce a body.")
+        body = self._clean_fragment(etree.tostring(body_element, method="html", encoding="unicode"))
+        return (
+            f'<html lang="{language}">\n'
+            f'<head><meta charset="UTF-8"><title>{title}</title></head>\n'
+            f"<body>{body}</body>\n</html>"
+        )
