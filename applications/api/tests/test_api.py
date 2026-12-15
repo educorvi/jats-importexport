@@ -8,8 +8,11 @@ from jats_storage_adapters.errors import InternalError, PathNotFoundExpection
 
 from jats_storage_adapters.interface import GetJATSDocumentOptions, StorageAdapter
 import pytest
+from api.auth import APIKeyLevel
 from api.config import APIConfig
 from api.main import app
+from api.services.common import ensure_export_allowed
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from jats_classes import Front, JATSClassInterface, JATSDocument
 
@@ -131,6 +134,9 @@ class MockStorageAdapter(StorageAdapter):
 
     def get_structure_tree(self, path: str, max_level: int | None = None) -> list[dict]:
         raise NotImplementedError("get_structure_tree is not implemented in MockStorageAdapter")
+
+    def get_review_state(self, path: str) -> str | None:
+        return "published"
 
     def get_related_articles(self, path: str) -> tuple[list[str], list[str]]:
         return [], []
@@ -495,6 +501,49 @@ def test_auth_accepts_correct_key(mocker, mock_adapter):
     mocker.patch.object(APIConfig, "API_KEY", "secret")
     response = client.get("/export/jats?path=doc1", headers={"X-API-Key": "secret"})
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("review_state, allowed", [("published", True), ("draft", False)])
+async def test_external_key_export_restricted_by_review_state(mocker, review_state, allowed):
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["published"])
+    adapter = mocker.Mock()
+    adapter.get_review_state.return_value = review_state
+    mocker.patch("api.services.common.get_adapter_instance", return_value=adapter)
+
+    if allowed:
+        await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_EXTERNAL)
+    else:
+        with pytest.raises(HTTPException) as exc:
+            await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_EXTERNAL)
+        assert exc.value.status_code == 404
+
+
+async def test_external_key_export_missing_article_is_not_found(mocker):
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["published"])
+    adapter = mocker.Mock()
+    adapter.get_review_state.side_effect = PathNotFoundExpection("doc1")
+    mocker.patch("api.services.common.get_adapter_instance", return_value=adapter)
+
+    with pytest.raises(HTTPException) as exc:
+        await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_EXTERNAL)
+    assert exc.value.status_code == 404
+
+
+async def test_internal_key_bypasses_review_state_check(mocker):
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["published"])
+    adapter = mocker.Mock()
+    mocker.patch("api.services.common.get_adapter_instance", return_value=adapter)
+
+    await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_INTERNAL)
+    adapter.get_review_state.assert_not_called()
+
+
+async def test_external_key_with_empty_allow_list_is_not_found(mocker):
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", [])
+
+    with pytest.raises(HTTPException) as exc:
+        await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_EXTERNAL)
+    assert exc.value.status_code == 404
 
 
 def test_auth_upload_requires_key(mocker, mock_adapter):

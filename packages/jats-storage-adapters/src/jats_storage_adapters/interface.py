@@ -152,6 +152,14 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         return self.get_jats_document(path).article.front
 
     @abc.abstractmethod
+    def get_review_state(self, path: str) -> str | None:
+        """Return the raw workflow review state of the article at ``path`` (e.g. ``published``).
+
+        Raises ``PathNotFoundExpection`` if no article exists at ``path``.
+        """
+        raise NotImplementedError
+
+    @abc.abstractmethod
     def get_structure_tree(self, path: str, max_level: int | None = None) -> list[dict]:
         """Retrieve the structure tree for a JatsDocument from the storage system.
 

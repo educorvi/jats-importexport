@@ -50,7 +50,9 @@ class PloneListingService:
         url = f"{self.base_url}/@querystring-search"
         query = [{"i": "portal_type", "o": "plone.app.querystring.operation.selection.any", "v": ["Article"]}]
         if restrict_statuses is not None:
-            query.append({"i": "review_state", "o": "plone.app.querystring.operation.selection.any", "v": restrict_statuses})
+            query.append(
+                {"i": "review_state", "o": "plone.app.querystring.operation.selection.any", "v": restrict_statuses}
+            )
         if fachbereiche:
             query.append({"i": "fachbereich", "o": "plone.app.querystring.operation.selection.any", "v": fachbereiche})
         if sachgebiete:

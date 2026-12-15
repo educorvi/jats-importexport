@@ -14,7 +14,7 @@ from api.models import (
     PdfVariantEnum,
     StructureTreeResponse,
 )
-from api.services.common import resolve_path
+from api.services.common import resolve_export_path
 from api.services.export import (
     html_export,
     jats_export,
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_jats(path: str = Depends(resolve_path)):
+async def export_jats(path: str = Depends(resolve_export_path)):
     return await jats_export(path)
 
 
@@ -54,7 +54,7 @@ async def export_jats(path: str = Depends(resolve_path)):
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_html(path: str = Depends(resolve_path), include_edit_links: bool = False):
+async def export_html(path: str = Depends(resolve_export_path), include_edit_links: bool = False):
     return await html_export(path, include_edit_links)
 
 
@@ -68,7 +68,7 @@ async def export_html(path: str = Depends(resolve_path), include_edit_links: boo
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_md(path: str = Depends(resolve_path), include_edit_links: bool = False):
+async def export_md(path: str = Depends(resolve_export_path), include_edit_links: bool = False):
     return await md_export(path, include_edit_links)
 
 
@@ -86,7 +86,7 @@ async def export_md(path: str = Depends(resolve_path), include_edit_links: bool 
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_pdf(path: str = Depends(resolve_path), pdf_variant: PdfVariantEnum = DEFAULT_PDF_VARIANT):
+async def export_pdf(path: str = Depends(resolve_export_path), pdf_variant: PdfVariantEnum = DEFAULT_PDF_VARIANT):
     pdf_content, filename = await pdf_export(path, pdf_variant)
     return Response(
         content=pdf_content,
@@ -116,7 +116,7 @@ async def export_pdf(path: str = Depends(resolve_path), pdf_variant: PdfVariantE
         " In the PDF file, the media files are embedded directly."
     ),
 )
-async def export_zip(path: str = Depends(resolve_path)):
+async def export_zip(path: str = Depends(resolve_export_path)):
     zip_content, filename = await zip_export(path)
     return Response(
         content=zip_content,
@@ -135,7 +135,7 @@ async def export_zip(path: str = Depends(resolve_path)):
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_metadata(path: str = Depends(resolve_path)):
+async def export_metadata(path: str = Depends(resolve_export_path)):
     front = await metadata_export(path)
     return MetadataResponse(metadata=front)
 
@@ -150,6 +150,6 @@ async def export_metadata(path: str = Depends(resolve_path)):
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def structure_tree(path: str = Depends(resolve_path), max_level: int | None = None):
+async def structure_tree(path: str = Depends(resolve_export_path), max_level: int | None = None):
     toc_entries = await structure_tree_export(path, max_level)
     return StructureTreeResponse.model_validate({"tree": toc_entries})

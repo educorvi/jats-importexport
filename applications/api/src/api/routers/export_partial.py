@@ -13,7 +13,7 @@ from api.models import (
     MarkdownDocumentResponse,
     PdfVariantEnum,
 )
-from api.services.common import resolve_path_with_sub_path
+from api.services.common import resolve_export_path_with_sub_path
 from api.services.export_partial import html_export, jats_export, md_export, pdf_export
 
 router = APIRouter(prefix="/export/partial", tags=["Partial Export"])
@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_jats(path_tuple: tuple[str, str] = Depends(resolve_path_with_sub_path)):
+async def export_jats(path_tuple: tuple[str, str] = Depends(resolve_export_path_with_sub_path)):
     path, sub_path = path_tuple
     return await jats_export(path, sub_path)
 
@@ -49,7 +49,7 @@ async def export_jats(path_tuple: tuple[str, str] = Depends(resolve_path_with_su
     },
 )
 async def export_html(
-    path_tuple: tuple[str, str] = Depends(resolve_path_with_sub_path), include_edit_links: bool = False
+    path_tuple: tuple[str, str] = Depends(resolve_export_path_with_sub_path), include_edit_links: bool = False
 ):
     path, sub_path = path_tuple
     return await html_export(path, sub_path, include_edit_links)
@@ -67,7 +67,7 @@ async def export_html(
     },
 )
 async def export_md(
-    path_tuple: tuple[str, str] = Depends(resolve_path_with_sub_path), include_edit_links: bool = False
+    path_tuple: tuple[str, str] = Depends(resolve_export_path_with_sub_path), include_edit_links: bool = False
 ):
     path, sub_path = path_tuple
     return await md_export(path, sub_path, include_edit_links)
@@ -89,7 +89,8 @@ async def export_md(
     },
 )
 async def export_pdf(
-    path_tuple: tuple[str, str] = Depends(resolve_path_with_sub_path), pdf_variant: PdfVariantEnum = DEFAULT_PDF_VARIANT
+    path_tuple: tuple[str, str] = Depends(resolve_export_path_with_sub_path),
+    pdf_variant: PdfVariantEnum = DEFAULT_PDF_VARIANT,
 ):
     path, sub_path = path_tuple
     pdf_content, filename = await pdf_export(path, sub_path, pdf_variant)

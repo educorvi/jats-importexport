@@ -192,6 +192,17 @@ class PloneStorageAdapter(StorageAdapter):
         url = self.get_url_from_path(path)
         return download_service.get_metadata(url)
 
+    def get_review_state(self, path: str) -> str | None:
+        """Fetch the raw Plone review state of an article."""
+        download_service = PloneDownloadService(self.base_url, self.httpx_client)
+        url = self.get_url_from_path(path)
+        try:
+            return download_service.get_review_state(url)
+        except HTTPStatusError as e:
+            if e.response.status_code == 404:
+                raise PathNotFoundExpection(path) from e
+            raise
+
     def get_structure_tree(self, path: str, max_level: int | None = None) -> list[dict]:
         """Retrieve the structure tree for a JATS document from Plone."""
         download_service = PloneDownloadService(self.base_url, self.httpx_client)

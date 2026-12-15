@@ -2,6 +2,7 @@ from fastapi import BackgroundTasks, FastAPI
 from httpx import ASGITransport, AsyncClient
 import pytest
 
+from api.auth import APIKeyLevel, Permission
 from api.models import HtmlDocumentResponse
 from api.routers.export_async import router
 from api.services.export_async.export_async import async_export_status, html_export_async, pdf_export_async
@@ -66,6 +67,7 @@ async def test_html_async_endpoint_edit_links(mocker, params, include_edit_links
     exporter = mocker.patch("api.services.export_async.export_async.html_export", return_value=document)
     app = FastAPI()
     app.include_router(router)
+    app.dependency_overrides[Permission.READ.check] = lambda: APIKeyLevel.API_KEY
     query = {"path": "article", **params}
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:

@@ -5,11 +5,12 @@ import os
 from collections.abc import Callable
 from urllib.parse import parse_qs, urlparse
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 from jats_storage_adapters.errors import DuplicateException, PathNotFoundExpection
 from jats_storage_adapters.interface import AvailableStorageAdapters, StorageAdapter
 
-from api.config import StorageConfig
+from api.auth import APIKeyLevel, Permission
+from api.config import APIConfig, StorageConfig
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,50 @@ async def resolve_path(path: str | None = None, webcode: str | None = None) -> s
     if webcode:
         return await get_path_from_webcode(webcode)
     return ""  # unreachable code, but to ensure type checker knows a string is returned
+
+
+async def ensure_export_allowed(path: str, api_key_level: APIKeyLevel) -> None:
+    """Reject exports of articles whose review state is not allowed for external API keys.
+
+    The review state is fetched live (never cached) because it can change in Plone without going through this API.
+    Articles that are not allowed are reported as not found, mirroring how ``/list`` hides them.
+    """
+    if api_key_level.satisfies(APIKeyLevel.MANAGER_INTERNAL):
+        return
+    allowed_statuses = APIConfig.API_EXTERNAL_EXPORT_ALLOWED_STATUSES
+    not_found = HTTPException(status_code=404, detail=f"Document not found: {path}")
+    if not allowed_statuses:
+        raise not_found
+    adapter = get_adapter_instance()
+    try:
+        review_state = await asyncio.to_thread(adapter.get_review_state, path)
+    except PathNotFoundExpection:
+        raise not_found
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error checking document status: {e}")
+    if review_state not in allowed_statuses:
+        raise not_found
+
+
+async def resolve_export_path(
+    path: str | None = None,
+    webcode: str | None = None,
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+) -> str:
+    resolved_path = await resolve_path(path, webcode)
+    await ensure_export_allowed(resolved_path, api_key_level)
+    return resolved_path
+
+
+async def resolve_export_path_with_sub_path(
+    path: str | None = None,
+    webcode: str | None = None,
+    sub_path: str = "",
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+) -> tuple[str, str]:
+    resolved_path, resolved_sub_path = await resolve_path_with_sub_path(path, webcode, sub_path)
+    await ensure_export_allowed(resolved_path, api_key_level)
+    return resolved_path, resolved_sub_path
 
 
 async def resolve_path_with_sub_path(
