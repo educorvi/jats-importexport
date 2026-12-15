@@ -2,6 +2,7 @@
 
 import logging
 import secrets
+from enum import StrEnum
 
 import httpx
 from fastapi import HTTPException, Security
@@ -13,18 +14,21 @@ logger = logging.getLogger(__name__)
 
 _api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
+class Permission(StrEnum):
+    """Permission levels for API key authentication.
 
-def require_permission(permission: str = "write"):
-    """Return a FastAPI dependency that checks the given permission level.
-
-    Usage::
-
-        @router.get("/items", dependencies=[Depends(require_permission("read"))])
-        @router.post("/items", dependencies=[Depends(require_permission("write"))])
-        @router.delete("/items", dependencies=[Depends(require_permission("manage"))])
+    Usage in API routers / endpoints:
+        from fastapi import Depends
+        from api.auth import Permission
+        @router.get("/items", dependencies=[Depends(Permission.READ.check)])
+        @router.post("/items", dependencies=[Depends(Permission.WRITE.check)])
+        @router.delete("/items", dependencies=[Depends(Permission.MANAGE.check)])
     """
+    READ = "read"
+    WRITE = "write"
+    MANAGE = "manage"
 
-    async def verify_api_key(api_key: str | None = Security(_api_key_header)) -> None:
+    async def check(self, api_key: str | None = Security(_api_key_header)) -> None:
         """Validate the X-API-Key header for the requested permission.
 
         A matching static API_KEY or approval from the configured key manager is required.
@@ -38,7 +42,7 @@ def require_permission(permission: str = "write"):
                 async with httpx.AsyncClient() as client:
                     request = await client.post(
                         APIConfig.API_KEY_MANAGER_URL.rstrip("/") + "/api/key/check",
-                        json={"api_id": APIConfig.API_KEY_MANAGER_API_ID, "api_key": api_key, "permission": permission},
+                        json={"api_id": APIConfig.API_KEY_MANAGER_API_ID, "api_key": api_key, "permission": self},
                     )
                 if request.status_code >= 400:
                     logger.error("API key check failed: %s", request.json())
@@ -49,5 +53,3 @@ def require_permission(permission: str = "write"):
                 logger.error("API key check failed: %s", e)
 
         raise HTTPException(status_code=401, detail="Invalid or missing API key or insufficient privileges.")
-
-    return verify_api_key

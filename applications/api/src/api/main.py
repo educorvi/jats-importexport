@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from .auth import require_permission
+from .auth import Permission
 from .config import APIConfig
 from .logging import setup_logging
 from .routers import cache_management, export, export_async, export_partial, list, media, modify, status, upload
@@ -95,13 +95,13 @@ def create_app() -> FastAPI:
 
     app.include_router(status.router)
     app.include_router(media.router)
-    app.include_router(list.router, dependencies=[Depends(require_permission("read"))])
-    app.include_router(export.router, dependencies=[Depends(require_permission("read"))])
-    app.include_router(export_partial.router, dependencies=[Depends(require_permission("read"))])
-    app.include_router(export_async.router, dependencies=[Depends(require_permission("read"))])
-    app.include_router(upload.router, dependencies=[Depends(require_permission("write"))])
-    app.include_router(modify.router, dependencies=[Depends(require_permission("write"))])
-    app.include_router(cache_management.router, dependencies=[Depends(require_permission("read"))])
+    app.include_router(list.router, dependencies=[Depends(Permission.READ.check)])
+    app.include_router(export.router, dependencies=[Depends(Permission.READ.check)])
+    app.include_router(export_partial.router, dependencies=[Depends(Permission.READ.check)])
+    app.include_router(export_async.router, dependencies=[Depends(Permission.READ.check)])
+    app.include_router(upload.router, dependencies=[Depends(Permission.WRITE.check)])
+    app.include_router(modify.router, dependencies=[Depends(Permission.WRITE.check)])
+    app.include_router(cache_management.router, dependencies=[Depends(Permission.READ.check)])
     return app
 
 
