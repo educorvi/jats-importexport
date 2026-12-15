@@ -21,8 +21,8 @@ class APIKeyLevel(Enum):
     MANAGER_INTERNAL = 1
     MANAGER_EXTERNAL = 2
 
-    def has(self, level: "APIKeyLevel") -> bool:
-        return self.value >= level.value
+    def satisfies(self, level: "APIKeyLevel") -> bool:
+        return self.value <= level.value
 
 
 class Permission(StrEnum):
