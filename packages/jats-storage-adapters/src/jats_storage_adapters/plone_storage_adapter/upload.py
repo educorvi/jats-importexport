@@ -140,7 +140,8 @@ class PloneUploadService:
         if create_media_container:
             media_container_path = get_path_from_url(self.base_url, self.__create_article_media_container(result_url))
 
-        self.__change_workflow_status(result_url, front.veroeffentlichungsstatus)
+        # dont change workflow status for empty articles here, but when the content is added later
+        # self.__change_workflow_status(result_url, front.veroeffentlichungsstatus)
         return (get_path_from_url(self.base_url, result_url), media_container_path)
 
     def create_article_content(self, article: Article, container: str) -> str:

@@ -2,23 +2,38 @@
 
 import base64
 import datetime
-import logging
 import pathlib
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 from xml.etree import ElementTree
 
 from bs4 import BeautifulSoup
 from jats_classes import Front, JATSClassInterface, JATSDocument
 from jinja2 import Template
-from weasyprint import HTML
+from weasyprint import HTML, URLFetcher
 from ziamath import Math
 
 from jats_exporters import HtmlExporter
 
-logger = logging.getLogger(__name__)
-
 ImageDownloader = Callable[[str], tuple[bytes, str]]
+
+
+class SafeUrlFetcher(URLFetcher):
+    def __init__(self, root: pathlib.Path):
+        super().__init__(allowed_protocols=("data", "file"))
+        self.root = root.resolve()
+
+    def fetch(self, url, headers=None):
+        parsed = urlsplit(url)
+        if parsed.scheme == "data":
+            return super().fetch(url, headers)
+        if parsed.scheme == "file" and not parsed.netloc:
+            path = pathlib.Path(url2pathname(parsed.path)).resolve()
+            if path.is_relative_to(self.root):
+                return super().fetch(path.as_uri(), headers)
+        raise ValueError(f"URL {url} is not allowed")
 
 
 class PdfExporter:
@@ -39,7 +54,11 @@ class PdfExporter:
             A tuple containing the PDF bytes and the suggested filename.
         """
         front = document.article.front
-        html = HTML(string=self._get_html(document, front), base_url=f"{self.ROOT.as_uri()}/")
+        html = HTML(
+            string=self._get_html(document, front),
+            base_url=f"{self.ROOT.as_uri()}/",
+            url_fetcher=SafeUrlFetcher(self.ROOT),
+        )
         pdf_bytes = html.write_pdf(pdf_variant=pdf_variant)
 
         title_escaped = "".join(c if c.isalnum() else "_" for c in front.title or "Dokument")
@@ -54,7 +73,11 @@ class PdfExporter:
         Returns:
             A tuple containing the PDF bytes and the suggested filename.
         """
-        html = HTML(string=self._get_html(part, front, extra_level), base_url=f"{self.ROOT.as_uri()}/")
+        html = HTML(
+            string=self._get_html(part, front, extra_level),
+            base_url=f"{self.ROOT.as_uri()}/",
+            url_fetcher=SafeUrlFetcher(self.ROOT),
+        )
         pdf_bytes = html.write_pdf(pdf_variant=pdf_variant)
 
         title_escaped = "".join(c if c.isalnum() else "_" for c in front.title or "Dokument")

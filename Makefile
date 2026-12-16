@@ -51,13 +51,13 @@ build: check_dependency_uv
 
 # Export API OpenAPI schema to JSON
 # Use the lockfile while bootstrapping the workspace's generated client.
-applications/api/openapi.json: check_dependency_uv $(shell find applications/api/src -type f)
+applications/api/openapi.json: $(shell find applications/api/src -type f) | check_dependency_uv
 	$(MACOS_LIB_ENV) uv run --frozen --package api export-openapi applications/api/openapi.json
 
 update-client: generate-client
 generate-client: packages/api-client/pyproject.toml
 
-packages/api-client/pyproject.toml: check_dependency_jq check_dependency_uvx check_dependency_java applications/api/openapi.json
+packages/api-client/pyproject.toml: applications/api/openapi.json | check_dependency_jq check_dependency_uvx check_dependency_java
 	@VERSION=$$(jq -r .info.version applications/api/openapi.json) && \
 	$(MACOS_LIB_ENV) uvx openapi-generator-cli generate -g python -i applications/api/openapi.json -o packages/api-client --additional-properties generateSourceCodeOnly=false --additional-properties packageName=jats_importexport_client --additional-properties use_path_prefixes_for_title_model_names=false --additional-properties buildSystem=hatchling --additional-properties packageVersion=$$VERSION
 
@@ -70,17 +70,17 @@ clean:
 get-api-version:
 	@echo $(API_VERSION)
 
-build-image-%: check_dependency_docker
-	docker buildx build --platform linux/amd64 . -t ghcr.io/educorvi/jats-importexport:$*
+#build-image-%: check_dependency_docker
+#	docker buildx build --platform linux/amd64 . -t ghcr.io/educorvi/jats-importexport:$*
 
-.SECONDEXPANSION:
-build-image: build-image-latest build-image-$$(API_VERSION)
-
-push-image-%: check_dependency_docker build-image-%
-	docker push ghcr.io/educorvi/jats-importexport:$*
-
-push-image: push-image-latest push-image-$$(API_VERSION)
+#.SECONDEXPANSION:
+#build-image: build-image-latest build-image-$$(API_VERSION)
+#
+#push-image-%: check_dependency_docker build-image-%
+#	docker push ghcr.io/educorvi/jats-importexport:$*
+#
+#push-image: push-image-latest push-image-$$(API_VERSION)
 
 sbom: sbom.json
-sbom.json: check_dependency_uv
+sbom.json: uv.lock | check_dependency_uv
 	uv run cyclonedx-py venv > sbom.json
