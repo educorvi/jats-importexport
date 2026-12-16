@@ -534,6 +534,9 @@ def test_cleaned_html_filters_unapproved_markup():
             <ext-link xlink:href="data:text/html,invalid">Data link</ext-link>
             <inline-graphic xlink:href="data:image/svg+xml;base64,AAAA"/>
             <inline-graphic xlink:href="data:image/png;base64,AAAA"/>
+            <inline-graphic xlink:href="data:image/bmp;base64,AAAA"/>
+            <inline-graphic xlink:href="data:image/tiff;base64,AAAA"/>
+            <inline-graphic xlink:href="data:text/html;base64,AAAA"/>
             <math xmlns="http://www.w3.org/1998/Math/MathML" onclick="ignored">
                 <mrow><mi>x</mi><script>removed-script-content</script></mrow>
             </math>
@@ -544,8 +547,13 @@ def test_cleaned_html_filters_unapproved_markup():
     assert "removed-script-content" not in soup.get_text()
     assert "background-color: url(https://example.test/)" in soup.select_one("td")["style"]
     assert soup.select_one(".jats-ext-link[href]") is None
-    assert "src" not in soup.find_all("img")[0].attrs
-    assert soup.find_all("img")[1]["src"] == "data:image/png;base64,AAAA"
+    assert [image.get("src") for image in soup.find_all("img")] == [
+        "data:image/svg+xml;base64,AAAA",
+        "data:image/png;base64,AAAA",
+        "data:image/bmp;base64,AAAA",
+        "data:image/tiff;base64,AAAA",
+        None,
+    ]
 
 
 @pytest.mark.parametrize("exporter_class", [HtmlExporter, HtmlExporterStandalone])
@@ -605,7 +613,7 @@ def test_cleaned_html_preserves_legacy_table_attributes_and_mathml_fallbacks(exp
             <mi><mglyph src="https://example.test/glyph.png" alt="Glyph"/></mi>
         </math></disp-formula>
         <disp-formula><math xmlns="http://www.w3.org/1998/Math/MathML" altimg="javascript:invalid">
-            <mi><mglyph src="data:image/svg+xml;base64,AAAA" alt="Blocked glyph"/></mi>
+            <mi><mglyph src="data:text/html;base64,AAAA" alt="Blocked glyph"/></mi>
         </math></disp-formula>
     """
     soup = BeautifulSoup(exporter_class().export(doc), "html.parser")

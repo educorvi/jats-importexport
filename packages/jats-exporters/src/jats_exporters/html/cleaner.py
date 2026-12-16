@@ -100,7 +100,10 @@ _ATTRIBUTES["td"] = _ATTRIBUTES["th"] = _TABLE_ATTRIBUTES | _CELL_ATTRIBUTES
 _URL_WHITESPACE = str.maketrans("", "", "\t\n\r")
 _URL_EDGE_WHITESPACE = "".join(map(chr, range(33)))
 _URL_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
-_DATA_IMAGE = re.compile(r"data:image/(?:avif|gif|jpeg|png|webp);base64,[a-z0-9+/]+={0,2}", re.IGNORECASE | re.ASCII)
+_DATA_IMAGE = re.compile(
+    r"data:image/(?:avif|bmp|gif|jpeg|png|svg\+xml|tiff|webp);base64,[a-z0-9+/]+={0,2}",
+    re.IGNORECASE | re.ASCII,
+)
 _MATH_IMAGE_ATTRIBUTES = {("math", "altimg"), ("mglyph", "src")}
 
 
