@@ -13,6 +13,8 @@ dependencies = [
     "beautifulsoup4~=4.15.0",
     "jats_classes",
     "ziamath~=0.13.0",
+    "nh3~=0.3.8",
+    "tinycss2~=1.5.1",
 ]
 
 [dependency-groups]

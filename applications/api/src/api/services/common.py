@@ -101,5 +101,6 @@ def pdf_replace_media_links_callback(url: str, media: tuple[bytes, str] | None =
         logger.warning(f"No media content available for URL: {url}")
         return url
     content, content_type = media
+    mime_type = content_type.split(";", 1)[0].strip()
     encoded = base64.b64encode(content).decode("utf-8")
-    return f"data:{content_type};base64,{encoded}"
+    return f"data:{mime_type};base64,{encoded}"
