@@ -42,7 +42,7 @@ _MATH_ATTRIBUTES: set[str] = set(
     cdgroup charalign charspacing close closure color columnalign columnlines
     columnspacing columnspan columnwidth crossout decimalpoint denomalign depth dir
     display displaystyle edge equalcolumns equalrows fence fontfamily fontsize
-    fontstyle fontweight form frame framespacing groupalign height indentalign
+    fontstyle fontweight form frame framespacing groupalign height href indentalign
     indentalignfirst indentalignlast indentshift indentshiftfirst indentshiftlast
     indenttarget index infixlinebreakstyle largeop leftoverhang length linebreak
     linebreakmultchar linebreakstyle lineleading linethickness location longdivstyle
@@ -79,7 +79,9 @@ _ATTRIBUTES: dict[str, set[str]] = {
     "span": {"data-content-type", "data-style-type", "data-toc-level"},
     "style": {"media", "type"},
 }
+_MATH_TAGS.add("share")
 _ATTRIBUTES.update(dict.fromkeys(_MATH_TAGS, _MATH_ATTRIBUTES))
+_ATTRIBUTES["share"] = _MATH_ATTRIBUTES | {"src"}
 _ATTRIBUTES.update(dict.fromkeys(_TABLE_PARTS, _TABLE_ATTRIBUTES))
 _ATTRIBUTES["annotation"] = _MATH_ATTRIBUTES | {"encoding"}
 _ATTRIBUTES["maction"] = _MATH_ATTRIBUTES | {"actiontype", "selection"}
