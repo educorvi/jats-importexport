@@ -47,7 +47,10 @@ class HtmlExporterGeneric(metaclass=abc.ABCMeta):
     def _transform(self, xml_doc: str) -> str:
         """Apply XSLT transformation to the JATS XML string and return the HTML."""
         parsed_xml_doc = etree.fromstring(xml_doc)
-        return self._clean_result(self.transform(parsed_xml_doc))
+        result = self.transform(parsed_xml_doc)
+        if os.environ.get("HTML_EXPORTER_SKIP_SANITIZATION", "false") == "true":
+            return str(result)
+        return self._clean_result(result)
 
     def _clean_fragment(self, html: str) -> str:
         # MathML is also consumed by the PDF exporter's XML parser.
