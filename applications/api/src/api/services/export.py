@@ -255,6 +255,7 @@ async def zip_export(path: str, api_key_level: APIKeyLevel):
             media = {}
 
         document_for_html = copy.deepcopy(document_for_jats)
+        delete_dguv_hint(document_for_html, api_key_level)
         await _replace_related_articles_webcode_with_url(document_for_html, adapter)
 
         await asyncio.to_thread(
