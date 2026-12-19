@@ -440,9 +440,10 @@ class PloneDownloadService:
         ARTICLEMEDIA = "/articlemedia/"
 
         def replace_media_link(element: etree.Element, url: str, _: tuple[bytes, str] | None = None) -> str:
-            if replace_copyright_restricted_images and element.get("content-type") == "copyright-restricted":
+            if element.get("content-type") == "copyright-restricted":
                 has_copyright_restricted_images[0] = True
-                return f"{self.ieh_base_url}/media/copyright-restricted"
+                if replace_copyright_restricted_images:
+                    return f"{self.ieh_base_url}/media/copyright-restricted"
             if url.startswith(self.base_url):
                 if ARTICLEMEDIA not in url:
                     return url
