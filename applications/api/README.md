@@ -104,6 +104,7 @@ Plone-specific environment variables are documented in [`jats-storage-adapters`]
 The API uses the backend selected by `CACHE_IMPLEMENTATION` for three caches.
 `EXPORT_CACHE` stores results shared by synchronous and asynchronous exports,
 `EXPORT_STATE_CACHE` tracks asynchronous jobs, and `PARTIAL_EXPORT_CACHE` stores partial exports.
+Entries are keyed by the article path, export type, and the API key level value (the audience), so internal and external callers get separate cached exports.
 PDF file lookups in the synchronous exporter apply to the default PDF variant.
 
 - `inmemory` stores entries in each API worker and loses them on restart.

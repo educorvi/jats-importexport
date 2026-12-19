@@ -3,11 +3,15 @@ import base64
 import logging
 import os
 from collections.abc import Callable
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from fastapi import Depends, HTTPException
+from jats_classes import JATSClassInterface, JATSDocument
 from jats_storage_adapters.errors import DuplicateException, PathNotFoundExpection
-from jats_storage_adapters.interface import AvailableStorageAdapters, StorageAdapter
+from jats_storage_adapters.interface import AvailableStorageAdapters, GetJATSDocumentOptions, StorageAdapter
+from lxml import etree
+from shared.media.copyright_restricted import get_copyright_restricted_image
 
 from api.auth import APIKeyLevel, Permission
 from api.config import APIConfig, StorageConfig
@@ -110,6 +114,33 @@ async def resolve_path_with_sub_path(
     return resolved_path, sub_path
 
 
+def build_get_jats_document_options(
+    api_key_level: APIKeyLevel,
+    include_edit_links: bool | None = None,
+) -> GetJATSDocumentOptions:
+    return {
+        "include_edit_links": include_edit_links,
+        "replace_copyright_restricted_images": not api_key_level.satisfies(APIKeyLevel.MANAGER_INTERNAL),
+    }
+
+
+def delete_dguv_hint(jats_class: JATSClassInterface, api_key_level: APIKeyLevel) -> None:
+    """Delete the dguv hint from the document if api key level allows."""
+    if api_key_level.satisfies(APIKeyLevel.MANAGER_INTERNAL):
+        if isinstance(jats_class, JATSDocument):
+            jats_class.delete_dguv_hint()
+
+
+def get_audience_api_key_levels(api_key_level: APIKeyLevel, fetch_metadata: dict[str, Any]) -> list[APIKeyLevel]:
+    if not fetch_metadata.get("has_copyright_restricted_images") and not fetch_metadata.get("has_dguv_hint"):
+        return [APIKeyLevel.API_KEY, APIKeyLevel.MANAGER_INTERNAL, APIKeyLevel.MANAGER_EXTERNAL]
+    else:
+        if api_key_level.satisfies(APIKeyLevel.MANAGER_INTERNAL) or api_key_level.satisfies(APIKeyLevel.API_KEY):
+            return [APIKeyLevel.API_KEY, APIKeyLevel.MANAGER_INTERNAL]
+        else:
+            return [APIKeyLevel.MANAGER_EXTERNAL]
+
+
 def get_media_downloader(storage_adapter: StorageAdapter) -> Callable[[str], tuple[bytes, str]]:
     """Returns a callable that downloads media from the signed API URL."""
     IEH_BASE_URL = os.environ.get("IEH_BASE_URL")
@@ -124,6 +155,9 @@ def get_media_downloader(storage_adapter: StorageAdapter) -> Callable[[str], tup
             and parsed_url.netloc == parsed_base_url.netloc
             and parsed_url.path.startswith(parsed_base_url.path)
         ):
+            if parsed_url.path.strip('/') == "media/copyright-restricted":
+                return get_copyright_restricted_image()
+
             query = parse_qs(parsed_url.query)
             required = ("path", "filename", "signature")
             values = {key: query.get(key, []) for key in required}
@@ -140,7 +174,7 @@ def get_media_downloader(storage_adapter: StorageAdapter) -> Callable[[str], tup
     return downloader
 
 
-def pdf_replace_media_links_callback(url: str, media: tuple[bytes, str] | None = None) -> str:
+def pdf_replace_media_links_callback(element: etree.Element, url: str, media: tuple[bytes, str] | None = None) -> str:
     """Replaces media links in PDF exports with base64-encoded data URLs."""
     if media is None:
         logger.warning(f"No media content available for URL: {url}")

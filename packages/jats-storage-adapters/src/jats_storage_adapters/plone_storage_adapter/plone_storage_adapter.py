@@ -6,7 +6,7 @@ Connects to a live Plone CMS REST API to manage JATS documents and files.
 import logging
 import os
 from datetime import datetime
-from typing import cast, overload
+from typing import Any, cast, overload
 
 import httpx
 from httpx import HTTPStatusError
@@ -123,12 +123,18 @@ class PloneStorageAdapter(StorageAdapter):
             raise InternalError(f"Error retrieving media file {filename} from {path}") from e
 
     @overload
-    def get_jats_document(self, path: str, options: PloneGetJATSDocumentOptions) -> JATSDocument: ...
+    def get_jats_document(
+        self, path: str, options: PloneGetJATSDocumentOptions
+    ) -> tuple[JATSDocument, dict[str, Any]]: ...
 
     @overload
-    def get_jats_document(self, path: str, options: BaseGetJATSDocumentOptions | None = None) -> JATSDocument: ...
+    def get_jats_document(
+        self, path: str, options: BaseGetJATSDocumentOptions | None = None
+    ) -> tuple[JATSDocument, dict[str, Any]]: ...
 
-    def get_jats_document(self, path: str, options: BaseGetJATSDocumentOptions | None = None) -> JATSDocument:
+    def get_jats_document(
+        self, path: str, options: BaseGetJATSDocumentOptions | None = None
+    ) -> tuple[JATSDocument, dict[str, Any]]:
         """Retrieve and reconstruct a JATSDocument from Plone content nodes."""
         plone_options = cast(PloneGetJATSDocumentOptions | None, options)
         download_service = PloneDownloadService(self.base_url, self.httpx_client)
@@ -136,7 +142,7 @@ class PloneStorageAdapter(StorageAdapter):
         url = self.get_url_from_path(path)
 
         try:
-            article = download_service.fetch_article(url, plone_options)
+            article, fetch_meta = download_service.fetch_article(url, plone_options)
         except HTTPStatusError as e:
             if e.response.status_code == 404 and str(e.request.url) == url:
                 raise PathNotFoundExpection(path) from e
@@ -148,11 +154,11 @@ class PloneStorageAdapter(StorageAdapter):
             logger.error(f"Error fetching article at {url}: {e}")
             raise InternalError(f"Error fetching article at {url}") from e
 
-        return JATSDocument(article=article)
+        return JATSDocument(article=article), fetch_meta
 
     def get_jats_document_part(
         self, path: str, sub_path: str, options: BaseGetJATSDocumentOptions | None = None
-    ) -> tuple[JATSClassInterface, Front, int]:
+    ) -> tuple[JATSClassInterface, Front, int, dict[str, Any]]:
         """Retrieve a part of a JATSDocument from Plone.
 
         Returns a tuple containing the requested part of the JATS document, its front matter,
@@ -166,7 +172,7 @@ class PloneStorageAdapter(StorageAdapter):
         download_service = PloneDownloadService(self.base_url, self.httpx_client)
 
         try:
-            part, front = download_service.fetch_article_part(article_url, part_url, plone_options)
+            part, front, fetch_meta = download_service.fetch_article_part(article_url, part_url, plone_options)
         except HTTPStatusError as e:
             if e.response.status_code == 404:
                 if str(e.request.url) == part_url:
@@ -184,7 +190,7 @@ class PloneStorageAdapter(StorageAdapter):
         # Minus 2 because of body / back part and the part itself
         level = max(0, len(sub_path.strip("/").split("/")) - 2)
 
-        return part, front, level
+        return part, front, level, fetch_meta
 
     def get_metadata(self, path: str) -> Front:
         """Fetch the metadata of a JATS document from Plone."""

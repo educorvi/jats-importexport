@@ -371,7 +371,7 @@ def test_plone_storage_adapter_get_jats_document_success(clean_env, mocker):
     mocker.patch.object(adapter.httpx_client, "get", side_effect=mock_get_side_effect)
 
     # Perform document retrieval
-    doc = adapter.get_jats_document("/my-doc")
+    doc, _fetch_meta = adapter.get_jats_document("/my-doc")
 
     # Assert correct domain models structure reconstruction
     assert isinstance(doc, JATSDocument)

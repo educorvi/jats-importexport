@@ -698,8 +698,16 @@ class Front(JATSClassInterface):
     @override
     def replace_media_links(
         self,
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
-    ) -> dict[str, tuple[str, tuple[bytes, str] | None]]:
+        cache: bool = True,
+    ) -> dict[str, tuple[str, tuple[bytes, str] | None]] | None:
         """The Front has no media links to replace."""
-        return {}
+        if cache:
+            return {}
+        return None
+
+    @property
+    def has_dguv_hint(self) -> bool:
+        """Return whether the front has a DGUV hint."""
+        return self.dguv_hint_title is not None or self.dguv_hint_text is not None

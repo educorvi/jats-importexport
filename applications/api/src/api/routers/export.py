@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter, Depends, Response
 
+from api.auth import APIKeyLevel, Permission
 from api.models import (
     DEFAULT_PDF_VARIANT,
     HtmlDocumentResponse,
@@ -40,8 +41,10 @@ logger = logging.getLogger(__name__)
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_jats(path: str = Depends(resolve_export_path)):
-    return await jats_export(path)
+async def export_jats(
+    path: str = Depends(resolve_export_path), api_key_level: APIKeyLevel = Depends(Permission.READ.check)
+):
+    return await jats_export(path, api_key_level)
 
 
 @router.get(
@@ -54,8 +57,12 @@ async def export_jats(path: str = Depends(resolve_export_path)):
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_html(path: str = Depends(resolve_export_path), include_edit_links: bool = False):
-    return await html_export(path, include_edit_links)
+async def export_html(
+    path: str = Depends(resolve_export_path),
+    include_edit_links: bool = False,
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    return await html_export(path, api_key_level, include_edit_links)
 
 
 @router.get(
@@ -68,8 +75,12 @@ async def export_html(path: str = Depends(resolve_export_path), include_edit_lin
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_md(path: str = Depends(resolve_export_path), include_edit_links: bool = False):
-    return await md_export(path, include_edit_links)
+async def export_md(
+    path: str = Depends(resolve_export_path),
+    include_edit_links: bool = False,
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    return await md_export(path, api_key_level, include_edit_links)
 
 
 @router.get(
@@ -86,8 +97,12 @@ async def export_md(path: str = Depends(resolve_export_path), include_edit_links
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_pdf(path: str = Depends(resolve_export_path), pdf_variant: PdfVariantEnum = DEFAULT_PDF_VARIANT):
-    pdf_content, filename = await pdf_export(path, pdf_variant)
+async def export_pdf(
+    path: str = Depends(resolve_export_path),
+    pdf_variant: PdfVariantEnum = DEFAULT_PDF_VARIANT,
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    pdf_content, filename = await pdf_export(path, api_key_level, pdf_variant)
     return Response(
         content=pdf_content,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
@@ -116,8 +131,11 @@ async def export_pdf(path: str = Depends(resolve_export_path), pdf_variant: PdfV
         " In the PDF file, the media files are embedded directly."
     ),
 )
-async def export_zip(path: str = Depends(resolve_export_path)):
-    zip_content, filename = await zip_export(path)
+async def export_zip(
+    path: str = Depends(resolve_export_path),
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    zip_content, filename = await zip_export(path, api_key_level)
     return Response(
         content=zip_content,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
@@ -135,8 +153,10 @@ async def export_zip(path: str = Depends(resolve_export_path)):
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def export_metadata(path: str = Depends(resolve_export_path)):
-    front = await metadata_export(path)
+async def export_metadata(
+    path: str = Depends(resolve_export_path), api_key_level: APIKeyLevel = Depends(Permission.READ.check)
+):
+    front = await metadata_export(path, api_key_level)
     return MetadataResponse(metadata=front)
 
 
@@ -150,6 +170,10 @@ async def export_metadata(path: str = Depends(resolve_export_path)):
         422: {"model": HTTP422UnprocessableEntity},
     },
 )
-async def structure_tree(path: str = Depends(resolve_export_path), max_level: int | None = None):
-    toc_entries = await structure_tree_export(path, max_level)
+async def structure_tree(
+    path: str = Depends(resolve_export_path),
+    max_level: int | None = None,
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    toc_entries = await structure_tree_export(path, api_key_level, max_level)
     return StructureTreeResponse.model_validate({"tree": toc_entries})

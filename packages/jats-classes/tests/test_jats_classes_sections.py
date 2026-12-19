@@ -168,7 +168,7 @@ def test_replace_media_links_in_label_title_raw():
 	)
 	converted_urls = []
 
-	def convert_media_link(url, _media):
+	def convert_media_link(_element, url, _media):
 		converted_urls.append(url)
 		return f"converted/{url}"
 
@@ -192,7 +192,7 @@ def test_replace_media_links_in_content_with_article_namespaces():
 		section_id=None,
 		sections=[],
 	)
-	section.replace_media_links(lambda url, _media: f"converted/{url}")
+	section.replace_media_links(lambda _element, url, _media: f"converted/{url}")
 
 	root = etree.fromstring(section.content_raw)
 	graphic = root.find(".//graphic")

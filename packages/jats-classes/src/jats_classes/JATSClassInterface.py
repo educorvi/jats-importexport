@@ -1,6 +1,8 @@
 import abc
 from collections.abc import Callable
 
+from lxml import etree
+
 
 class JATSClassInterface(metaclass=abc.ABCMeta):
     @abc.abstractmethod
@@ -11,9 +13,10 @@ class JATSClassInterface(metaclass=abc.ABCMeta):
     @abc.abstractmethod
     def replace_media_links(
         self,
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
-    ) -> dict[str, tuple[str, tuple[bytes, str] | None]]:
+        cache: bool = True,
+    ) -> dict[str, tuple[str, tuple[bytes, str] | None]] | None:
         """Replace media links in the document using the provided conversion function.
 
         Args:
@@ -21,6 +24,7 @@ class JATSClassInterface(metaclass=abc.ABCMeta):
                 tuple of (bytes, str) representing the downloaded media content and mimetype,
                 and returns the new media URL.
             media_downloader: An optional callable to download media content given a URL.
+            cache: A boolean indicating whether to cache the replaced links. If False, the method may return None.
 
         Returns:
             A dictionary mapping old media links to a tuple of (new media link, downloaded content as bytes and

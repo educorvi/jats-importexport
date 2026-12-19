@@ -193,17 +193,21 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
     @override
     def replace_media_links(
         self,
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
-    ) -> dict[str, tuple[str, tuple[bytes, str] | None]]:
-        replaced_links = {}
+        cache=True,
+    ) -> dict[str, tuple[str, tuple[bytes, str] | None]] | None:
+        if cache:
+            replaced_links = {}
+        else:
+            replaced_links = None
         self._replace_media_links(replaced_links, media_link_conversion, media_downloader)
         return replaced_links
 
     def _replace_media_links(
         self,
-        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]],
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]] | None,
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
     ) -> None:
         self._replace_media_links_in_content(replaced_links, media_link_conversion, media_downloader)
@@ -213,8 +217,8 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
 
     def _replace_media_links_in_label_title_raw(
         self,
-        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]],
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]] | None,
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
     ) -> None:
         updated_label_title_raw = self._replace_media_links_in_raw_xml(
@@ -225,8 +229,8 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
 
     def _replace_media_links_in_content(
         self,
-        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]],
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]] | None,
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
     ) -> None:
         if not self.content_raw:
@@ -241,8 +245,8 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
     def _replace_media_links_in_raw_xml(
         self,
         raw_xml: str,
-        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]],
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]] | None,
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None,
         location: str,
     ) -> str | None:
@@ -278,7 +282,7 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
                 if not href_value or not isinstance(href_value, str) or href_value.startswith("#"):
                     continue
 
-                if href_value in replaced_links:
+                if replaced_links is not None and href_value in replaced_links:
                     new_href, _ = replaced_links[href_value]
                 else:
                     if media_downloader:
@@ -289,8 +293,9 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
                             media_content = None
                     else:
                         media_content = None
-                    new_href = media_link_conversion(href_value, media_content)
-                    replaced_links[href_value] = (new_href, media_content)
+                    new_href = media_link_conversion(element, href_value, media_content)
+                    if replaced_links is not None:
+                        replaced_links[href_value] = (new_href, media_content)
 
                 element.set(attr, new_href)
 

@@ -103,12 +103,16 @@ class PdfExporter:
         pdf_meta = {}
 
         if isinstance(part, JATSDocument):
-            html_toc, _, _, html_content = self.html_exporter.export_parts(part)
+            html_toc, html_header, _, html_content = self.html_exporter.export_parts(part)
+            soup = BeautifulSoup(html_header, "html.parser")
+            dguv_hint_tag = soup.select_one(".dguv-hint")
+            html_dguv_hint = str(dguv_hint_tag) if dguv_hint_tag else None
             pdf_meta["is_partial"] = False
         else:
             html_content = self.html_exporter.export_partial(part, extra_level)
             html_content = f'<div class="article-content"><div class="article-body">{html_content}</div></div>'
             html_toc = None
+            html_dguv_hint = None
             pdf_meta["is_partial"] = True
 
         pdf_meta["head_generator"] = "DGUV Vorschriften- und Regelwerk PDF"
@@ -154,6 +158,7 @@ class PdfExporter:
             "article_meta": article_meta,
             "pdf_meta": pdf_meta,
             "html_toc": html_toc,
+            "html_dguv_hint": html_dguv_hint,
             "html_content": html_content,
         }
 

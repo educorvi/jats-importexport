@@ -68,6 +68,10 @@
       </div>
     </header>
 
+    {% if html_dguv_hint %}
+    {{ html_dguv_hint | safe }}
+    {% endif %}
+
     {% if html_toc %}
     {{ html_toc | safe }}
     {% endif %}

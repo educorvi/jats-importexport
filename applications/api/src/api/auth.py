@@ -21,8 +21,25 @@ class APIKeyLevel(Enum):
     MANAGER_INTERNAL = 1
     MANAGER_EXTERNAL = 2
 
+    @staticmethod
+    def get_all() -> list["APIKeyLevel"]:
+        return [APIKeyLevel.API_KEY, APIKeyLevel.MANAGER_INTERNAL, APIKeyLevel.MANAGER_EXTERNAL]
+
     def satisfies(self, level: "APIKeyLevel") -> bool:
         return self.value <= level.value
+
+    def get_bit_flag(self) -> int:
+        return 1 << self.value
+
+    @staticmethod
+    def get_bit_flags(levels: list["APIKeyLevel"]) -> int:
+        flags = 0
+        for level in levels:
+            flags |= level.get_bit_flag()
+        return flags
+
+    def is_in_bit_flag(self, audience: int) -> bool:
+        return (self.get_bit_flag() & audience) != 0
 
 
 class Permission(StrEnum):

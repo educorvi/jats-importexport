@@ -118,18 +118,29 @@ class PloneDownloadService:
             raise InternalError(f"Could not determine content-type for media file {filename} at {path}")
         return response.content, content_type
 
-    def fetch_article(self, url: str, options: PloneGetJATSDocumentOptions | None = None) -> Article:
+    def fetch_article(
+        self, url: str, options: PloneGetJATSDocumentOptions | None = None
+    ) -> tuple[Article, dict[str, Any]]:
         """Fetch and build an Article node with Front, Body, and Back from Plone."""
         data = self.__get_json(url, options)
         options = self.__try_prefetch_descendents(url, options)
         article = self.__fetch_article(data, options)
-        article.replace_media_links(self.__get_replace_media_links_callback(url))
+        has_copyright_restricted_images = [False]
+        article.replace_media_links(
+            self.__get_replace_media_links_callback(
+                url, has_copyright_restricted_images, (options or {}).get("replace_copyright_restricted_images")
+            ),
+            cache=False,
+        )
         self.__find_and_replace_link_candidates(article, article.front)
-        return article
+        return article, {
+            "has_copyright_restricted_images": has_copyright_restricted_images[0],
+            "has_dguv_hint": article.front.has_dguv_hint,
+        }
 
     def fetch_article_part(
         self, article_url: str, part_url: str, options: PloneGetJATSDocumentOptions | None = None
-    ) -> tuple[JATSClassInterface, Front]:
+    ) -> tuple[JATSClassInterface, Front, dict[str, Any]]:
         """Fetch a part of an article and the front (metadata) from Plone."""
         data = self.__get_json(part_url, options)
         front = self.__fetch_front(self.__get_json(article_url, options))
@@ -155,10 +166,23 @@ class PloneDownloadService:
             case _:
                 raise ValueError(f"Unsupported type for partial export: {pt}")
 
-        part.replace_media_links(self.__get_replace_media_links_callback(article_url))
+        has_copyright_restricted_images = [False]
+        part.replace_media_links(
+            self.__get_replace_media_links_callback(
+                article_url, has_copyright_restricted_images, (options or {}).get("replace_copyright_restricted_images")
+            ),
+            cache=False,
+        )
         self.__find_and_replace_link_candidates(part, front)
 
-        return part, front
+        return (
+            part,
+            front,
+            {
+                "has_copyright_restricted_images": has_copyright_restricted_images[0],
+                "has_dguv_hint": front.has_dguv_hint,
+            },
+        )
 
     def get_structure_tree(self, url: str, max_level: int | None = None) -> list[dict]:
         """Retrieve the structure tree for a JATS document from Plone."""
@@ -404,13 +428,21 @@ class PloneDownloadService:
             return False
         return normalized_match == normalized_article_id
 
-    def __get_replace_media_links_callback(self, article_url: str) -> Callable[[str, tuple[bytes, str] | None], str]:
+    def __get_replace_media_links_callback(
+        self,
+        article_url: str,
+        has_copyright_restricted_images: list[bool],
+        replace_copyright_restricted_images: bool | None = False,
+    ) -> Callable[[etree.Element, str, tuple[bytes, str] | None], str]:
         """Return a callback function that replaces media links for a given URL."""
 
         article_path = get_path_from_url(self.base_url, article_url)
         ARTICLEMEDIA = "/articlemedia/"
 
-        def replace_media_link(url: str, _: tuple[bytes, str] | None = None) -> str:
+        def replace_media_link(element: etree.Element, url: str, _: tuple[bytes, str] | None = None) -> str:
+            if replace_copyright_restricted_images and element.get("content-type") == "copyright-restricted":
+                has_copyright_restricted_images[0] = True
+                return f"{self.ieh_base_url}/media/copyright-restricted"
             if url.startswith(self.base_url):
                 if ARTICLEMEDIA not in url:
                     return url
