@@ -25,6 +25,14 @@ def get_cache_key(path: str, export_type: ExportType, audience_flags: int, sub_p
     )
 
 
+def get_audience_flags_for_level(api_key_level: APIKeyLevel) -> list[int]:
+    return [
+        audience_flags
+        for audience_flags in range(1, 1 << len(APIKeyLevel.get_all()))
+        if api_key_level.is_in_bit_flag(audience_flags)
+    ]
+
+
 def is_cache_key_for_level(
     key: str, path: str, export_type: ExportType, api_key_level: APIKeyLevel, sub_path: str = ""
 ) -> bool:

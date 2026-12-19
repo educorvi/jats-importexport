@@ -9,10 +9,10 @@ from api.auth import APIKeyLevel
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface, CacheStatus, ExportType
 from api.services.cache.Common import (
+    get_audience_flags_for_level,
     get_cache_key,
     get_path_and_export_type_prefix,
     get_path_prefix,
-    is_cache_key_for_level,
 )
 
 logger = logging.getLogger(__name__)
@@ -37,11 +37,10 @@ class DiskCache(CacheInterface):
     def _find_entry_path(
         self, path: str, api_key_level: APIKeyLevel, export_type: ExportType, sub_path: str, is_file: bool
     ) -> str | None:
-        directory, suffix = (self.files_cache_dir, ".entry") if is_file else (self.cache_dir, ".txt")
-        prefix = get_path_and_export_type_prefix(path, export_type)
-        for entry in Path(directory).glob(f"{prefix}*{suffix}"):
-            if entry.is_file() and is_cache_key_for_level(entry.stem, path, export_type, api_key_level, sub_path):
-                return str(entry)
+        for audience_flags in get_audience_flags_for_level(api_key_level):
+            filepath = self._get_file_path(path, audience_flags, export_type, sub_path, is_file)
+            if Path(filepath).is_file():
+                return filepath
         return None
 
     async def _init(self):

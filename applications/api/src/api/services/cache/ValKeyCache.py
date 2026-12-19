@@ -3,6 +3,7 @@ from valkey.asyncio import Valkey
 from api.auth import APIKeyLevel
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface, CacheStatus, ExportType
+from api.services.cache.Common import get_audience_flags_for_level
 
 
 class ValKeyCache(CacheInterface):
@@ -24,14 +25,6 @@ class ValKeyCache(CacheInterface):
     def __build_key_pattern_delete(path: str, export_type: ExportType) -> str:
         return f"{path}:{export_type}:*"
 
-    @staticmethod
-    def __build_key_pattern_get(path: str, export_type: ExportType, sub_path: str = "") -> str:
-        return f"{path}:{export_type}:[0-9]*:{sub_path}"
-
-    @staticmethod
-    def __extract_audience_from_key(key: str) -> int:
-        return int(key.split(":")[2])
-
     def __check_client(self):
         if not self.client:
             raise SystemError("Valkey client is not initialized")
@@ -40,11 +33,12 @@ class ValKeyCache(CacheInterface):
         self, path: str, api_key_level: APIKeyLevel, export_type: ExportType, sub_path: str = ""
     ) -> str | None:
         self.__check_client()
-        key_pattern = self.__build_key_pattern_get(path, export_type, sub_path)
-        async for key in self.client.scan_iter(key_pattern):
-            if api_key_level.is_in_bit_flag(self.__extract_audience_from_key(key)):
-                return await self.client.get(key)
-        return None
+        keys = [
+            self.__build_key(path, audience_flags, export_type, sub_path)
+            for audience_flags in get_audience_flags_for_level(api_key_level)
+        ]
+        values = await self.client.mget(keys)
+        return next((value for value in values if value is not None), None)
 
     async def _set(
         self, path: str, api_key_levels: list[APIKeyLevel], export_type: ExportType, value: str, sub_path: str = ""
