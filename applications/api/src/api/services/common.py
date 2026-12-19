@@ -155,7 +155,7 @@ def get_media_downloader(storage_adapter: StorageAdapter) -> Callable[[str], tup
             and parsed_url.netloc == parsed_base_url.netloc
             and parsed_url.path.startswith(parsed_base_url.path)
         ):
-            if parsed_url.path.strip("/") == "media/copyright-restricted":
+            if parsed_url.path.rstrip("/") == f"{parsed_base_url.path.rstrip('/')}/media/copyright-restricted":
                 return get_copyright_restricted_image()
 
             query = parse_qs(parsed_url.query)
