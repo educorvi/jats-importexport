@@ -6,6 +6,7 @@ import pytest
 os.environ.setdefault("PLONE_BASE_URL", "http://localhost:8080")
 os.environ.setdefault("PLONE_USERNAME", "test")
 os.environ.setdefault("PLONE_PASSWORD", "test")
+os.environ.setdefault("IEH_BASE_URL", "http://localhost:8000")
 
 # Unit tests must not use or clear a cache configured by the local environment.
 # In-memory caches also work across the fixture and TestClient event loops.
