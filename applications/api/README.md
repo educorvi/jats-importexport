@@ -69,6 +69,7 @@ All settings are read from environment variables.
 | `API_KEY`                | *(unset)* | Static API key accepted in the `X-API-Key` header                                  |
 | `API_KEY_MANAGER_URL`    | *(unset)* | Base URL of an external API key manager used to validate keys (requires `API_KEY_MANAGER_API_ID`) |
 | `API_KEY_MANAGER_API_ID` | *(unset)* | API ID sent to the API key manager when validating keys                                           |
+| `API_KEY_MANAGER_API_ID_EXTERNAL` | *(unset)* | External API ID sent to the API key manager when validating keys |
 | `API_HOST`               | `0.0.0.0` | Bind host                                                                                         |
 | `API_PORT`               | `8000`    | Bind port                                                                                         |
 | `API_METRICS_PORT`       | `8222`    | Port serving Prometheus metrics at `/metrics`                                                     |
@@ -76,6 +77,7 @@ All settings are read from environment variables.
 | `API_WORKERS`            | `1`       | Number of worker processes                                                                        |
 | `API_CORS_ORIGINS`       | `*`       | Comma-separated list of allowed CORS origins                                                      |
 | `API_LIST_BATCH_SIZE`    | `200`     | Default and maximum number of articles returned by one `/list/` request                           |
+| `API_EXTERNAL_EXPORT_ALLOWED_STATUSES` | `published` | Comma-separated raw Plone review states that external API keys may list and export (normal, partial, async). Other articles return 404 |
 
 ### Storage
 
@@ -102,6 +104,7 @@ Plone-specific environment variables are documented in [`jats-storage-adapters`]
 The API uses the backend selected by `CACHE_IMPLEMENTATION` for three caches.
 `EXPORT_CACHE` stores results shared by synchronous and asynchronous exports,
 `EXPORT_STATE_CACHE` tracks asynchronous jobs, and `PARTIAL_EXPORT_CACHE` stores partial exports.
+Entries are keyed by the article path, export type, and the API key level value (the audience), so internal and external callers get separate cached exports.
 PDF file lookups in the synchronous exporter apply to the default PDF variant.
 
 - `inmemory` stores entries in each API worker and loses them on restart.

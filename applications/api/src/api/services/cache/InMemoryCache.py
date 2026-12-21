@@ -1,3 +1,4 @@
+from api.auth import APIKeyLevel
 from api.services.cache.CacheInterface import CacheInterface, CacheStatus, ExportType
 
 
@@ -6,17 +7,24 @@ class InMemoryCache(CacheInterface):
     def implementation_name(self) -> str:
         return "InMemory"
 
-    _data: dict[tuple[str, ExportType, str], str]
+    _data: dict[tuple[str, ExportType, int, str], str]
     _max_cache_size: int = 100
 
     async def _init(self) -> None:
         self._data = {}
 
-    async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
-        return self._data.get((path, export_type, sub_path))
+    async def _get(
+        self, path: str, api_key_level: APIKeyLevel, export_type: ExportType, sub_path: str = ""
+    ) -> str | None:
+        for key, value in self._data.items():
+            if key[0] == path and key[1] == export_type and api_key_level.is_in_bit_flag(key[2]) and key[3] == sub_path:
+                return value
+        return None
 
-    async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = ""):
-        self._data[(path, export_type, sub_path)] = value
+    async def _set(
+        self, path: str, api_key_levels: list[APIKeyLevel], export_type: ExportType, value: str, sub_path: str = ""
+    ):
+        self._data[(path, export_type, APIKeyLevel.get_bit_flags(api_key_levels), sub_path)] = value
         if len(self._data) > self._max_cache_size:
             oldest_key = next(iter(self._data))
             del self._data[oldest_key]

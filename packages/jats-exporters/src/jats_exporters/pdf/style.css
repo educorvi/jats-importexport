@@ -216,6 +216,42 @@
 /* ======================= TOC ======================= */
 /* =================================================== */
 
+/* ==================== DGUV Hint ==================== */
+.dguv-hint {
+  margin-bottom: var(--space-m);
+  padding: var(--space-m);
+  border: 1px solid var(--dguv-border);
+  border-color: var(--dguv-info);
+  background: var(--dguv-info-subtle);
+}
+
+.dguv-hint-title {
+  font: var(--font-text-bold);
+  color: var(--dguv-text);
+  margin-top: 0;
+  margin-bottom: var(--space-s);
+}
+
+.dguv-hint-text {
+  font: var(--font-text);
+  margin-bottom: 0;
+}
+
+.dguv-hint[data-hint-level="success"] {
+  border-color: var(--dguv-success);
+  background: var(--dguv-success-subtle);
+}
+
+.dguv-hint[data-hint-level="warning"] {
+  border-color: var(--dguv-warning);
+  background: var(--dguv-warning-subtle);
+}
+
+.dguv-hint[data-hint-level="danger"] {
+  border-color: var(--dguv-danger);
+  background: var(--dguv-danger-subtle);
+}
+
 .article-toc {
   break-after: page;
 }

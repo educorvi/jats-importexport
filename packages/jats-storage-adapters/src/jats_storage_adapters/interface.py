@@ -7,7 +7,7 @@ and store JATS documents and arbitrary files in a repository backend.
 import abc
 import enum
 from datetime import datetime
-from typing import TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from jats_classes import Front, JATSClassInterface, JATSDocument
 
@@ -17,7 +17,8 @@ EDIT_PI = "<?section-edit-link {url}?>"
 class GetJATSDocumentOptions(TypedDict):
     """Options for retrieving a JATSDocument from a storage adapter."""
 
-    include_edit_links: bool | None
+    include_edit_links: NotRequired[bool | None]
+    replace_copyright_restricted_images: NotRequired[bool | None]
 
 
 class StorageAdapter(metaclass=abc.ABCMeta):
@@ -109,7 +110,9 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_jats_document(self, path: str, options: GetJATSDocumentOptions | None = None) -> JATSDocument:
+    def get_jats_document(
+        self, path: str, options: GetJATSDocumentOptions | None = None
+    ) -> tuple[JATSDocument, dict[str, Any]]:
         """Retrieve a JATSDocument from the storage system.
 
         Args:
@@ -117,14 +120,16 @@ class StorageAdapter(metaclass=abc.ABCMeta):
             options: Additional options for retrieving the JATSDocument.
 
         Returns:
-            A JATSDocument instance.
+            A tuple containing:
+                - A JATSDocument instance.
+                - A dictionary with additional fetch metadata.
         """
         raise NotImplementedError
 
     @abc.abstractmethod
     def get_jats_document_part(
         self, path: str, sub_path: str, options: GetJATSDocumentOptions | None = None
-    ) -> tuple[JATSClassInterface, Front, int]:
+    ) -> tuple[JATSClassInterface, Front, int, dict[str, Any]]:
         """Retrieve a part of a JATSDocument from the storage system.
 
         Args:
@@ -137,6 +142,7 @@ class StorageAdapter(metaclass=abc.ABCMeta):
                 - A JATSClassInterface instance representing the requested part of the document.
                 - The Front of the article associated with the requested part of the document.
                 - An integer representing the additional level of the sub-path (offset for heading levels).
+                - A dictionary with additional fetch metadata.
         """
         raise NotImplementedError
 
@@ -149,7 +155,15 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         Returns:
             A Front instance containing metadata for the file.
         """
-        return self.get_jats_document(path).article.front
+        return self.get_jats_document(path)[0].article.front
+
+    @abc.abstractmethod
+    def get_review_state(self, path: str) -> str | None:
+        """Return the raw workflow review state of the article at ``path`` (e.g. ``published``).
+
+        Raises ``PathNotFoundExpection`` if no article exists at ``path``.
+        """
+        raise NotImplementedError
 
     @abc.abstractmethod
     def get_structure_tree(self, path: str, max_level: int | None = None) -> list[dict]:
@@ -213,6 +227,7 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         get_webcodes: bool = False,
         batch_start: int = 0,
         batch_size: int | None = None,
+        restrict_statuses: list[str] | None = None,
     ) -> tuple[list[str], int]:
         """List a range of articles and return it together with the total match count.
 
@@ -220,6 +235,7 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         ``get_webcodes`` determines whether to list the webcodes for the articles instead of their paths.
         ``batch_start`` is the zero-based index of the first article. A
         ``None`` ``batch_size`` requests all remaining articles.
+        ``restrict_statuses`` limits results to articles with the specified statuses. None means no restriction.
         """
         raise NotImplementedError
 

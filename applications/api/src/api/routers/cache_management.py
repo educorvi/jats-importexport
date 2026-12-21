@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter, Depends
 from fastapi.exceptions import RequestValidationError
 
-from api.auth import require_permission
+from api.auth import Permission
 from api.models import CacheClearedResponse, CacheStatus, CacheStatusResponse
 from api.services.cache import EXPORT_CACHE, EXPORT_STATE_CACHE, PARTIAL_EXPORT_CACHE
 from api.services.common import get_path_from_webcode
@@ -37,7 +37,7 @@ async def get_cache_status():
     operation_id="clear_export_cache",
     response_model=CacheClearedResponse,
     description="Clear the export cache for a given path or webcode",
-    dependencies=[Depends(require_permission("manage"))],
+    dependencies=[Depends(Permission.MANAGE.check)],
 )
 async def clear_export_cache(path: str | None = None, webcode: str | None = None):
     """

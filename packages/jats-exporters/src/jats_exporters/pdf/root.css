@@ -36,6 +36,15 @@
   --dguv-text-secondary: var(--dguv-secondary);
   --dguv-background-light: var(--dguv-secondary-light);
   --dguv-border: var(--dguv-secondary);
+
+  --dguv-success: #afca0b;
+  --dguv-success-subtle: #ecf3da;
+  --dguv-danger: #f35449;
+  --dguv-danger-subtle: #fdeded;
+  --dguv-warning: #ffc670;
+  --dguv-warning-subtle: #faf4d6;
+  --dguv-info: #6ebcc9;
+  --dguv-info-subtle: #ebf6f6;
 }
 
 /* font style variables */

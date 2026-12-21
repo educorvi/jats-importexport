@@ -115,10 +115,18 @@ class JATSDocument(JATSClassInterface):
                     old_keywords.append(k)
             self.article.front.subjects = old_keywords or None
 
+    def delete_dguv_hint(self) -> None:
+        """Delete the dguv copyright hint from the document."""
+        self.article.front.dguv_hint_level = None
+        self.article.front.dguv_hint_type = None
+        self.article.front.dguv_hint_title = None
+        self.article.front.dguv_hint_text = None
+
     @override
     def replace_media_links(
         self,
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
-    ) -> dict[str, tuple[str, tuple[bytes, str] | None]]:
-        return self.article.replace_media_links(media_link_conversion, media_downloader)
+        cache: bool = True,
+    ) -> dict[str, tuple[str, tuple[bytes, str] | None]] | None:
+        return self.article.replace_media_links(media_link_conversion, media_downloader, cache)

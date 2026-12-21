@@ -5,25 +5,43 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from api.auth import APIKeyLevel
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface, CacheStatus, ExportType
-from api.services.cache.Common import get_cache_key, get_path_and_export_type_prefix, get_path_prefix
+from api.services.cache.Common import (
+    get_audience_flags_for_level,
+    get_cache_key,
+    get_path_and_export_type_prefix,
+    get_path_prefix,
+)
 
 logger = logging.getLogger(__name__)
 
 
 class DiskCache(CacheInterface):
-    implementation_name = "DiskCache"
+    @property
+    def implementation_name(self) -> str:
+        return "DiskCache"
+
     cache_dir: str
     files_cache_dir: str
 
-    def _get_file_path(self, path: str, export_type: ExportType, sub_path: str = "", is_file: bool = False):
-        prefix = get_path_prefix(path)
-        digest = get_cache_key(path, export_type, sub_path).removeprefix(prefix)
-        key = f"{prefix}{export_type.value}-{digest}"
+    def _get_file_path(
+        self, path: str, audience_flags: int, export_type: ExportType, sub_path: str = "", is_file: bool = False
+    ):
+        key = get_cache_key(path, export_type, audience_flags, sub_path)
         if is_file:
             return os.path.join(self.files_cache_dir, key + ".entry")
         return os.path.join(self.cache_dir, key + ".txt")
+
+    def _find_entry_path(
+        self, path: str, api_key_level: APIKeyLevel, export_type: ExportType, sub_path: str, is_file: bool
+    ) -> str | None:
+        for audience_flags in get_audience_flags_for_level(api_key_level):
+            filepath = self._get_file_path(path, audience_flags, export_type, sub_path, is_file)
+            if Path(filepath).is_file():
+                return filepath
+        return None
 
     async def _init(self):
         if not StorageConfig.DISK_CACHE_DIR:
@@ -74,22 +92,40 @@ class DiskCache(CacheInterface):
             logger.exception("Error reading cache entry %s", filepath)
             return None
 
-    async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
-        filepath = self._get_file_path(path, export_type, sub_path)
+    async def _get(
+        self, path: str, api_key_level: APIKeyLevel, export_type: ExportType, sub_path: str = ""
+    ) -> str | None:
+        filepath = await asyncio.to_thread(self._find_entry_path, path, api_key_level, export_type, sub_path, False)
+        if filepath is None:
+            return None
         return await asyncio.to_thread(self._read_text, filepath)
 
-    async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
-        filepath = self._get_file_path(path, export_type, sub_path)
+    async def _set(
+        self, path: str, api_key_levels: list[APIKeyLevel], export_type: ExportType, value: str, sub_path: str = ""
+    ) -> None:
+        filepath = self._get_file_path(path, APIKeyLevel.get_bit_flags(api_key_levels), export_type, sub_path)
         await asyncio.to_thread(self._write_entry, filepath, value.encode("utf-8"))
 
-    async def _get_file(self, path: str, export_type: ExportType, sub_path: str = "") -> tuple[bytes, str] | None:
-        filepath = self._get_file_path(path, export_type, sub_path, is_file=True)
+    async def _get_file(
+        self, path: str, api_key_level: APIKeyLevel, export_type: ExportType, sub_path: str = ""
+    ) -> tuple[bytes, str] | None:
+        filepath = await asyncio.to_thread(self._find_entry_path, path, api_key_level, export_type, sub_path, True)
+        if filepath is None:
+            return None
         return await asyncio.to_thread(self._read_file, filepath)
 
     async def _set_file(
-        self, path: str, export_type: ExportType, content: bytes, filename: str, sub_path: str = ""
+        self,
+        path: str,
+        api_key_levels: list[APIKeyLevel],
+        export_type: ExportType,
+        content: bytes,
+        filename: str,
+        sub_path: str = "",
     ) -> None:
-        filepath = self._get_file_path(path, export_type, sub_path, is_file=True)
+        filepath = self._get_file_path(
+            path, APIKeyLevel.get_bit_flags(api_key_levels), export_type, sub_path, is_file=True
+        )
         header = json.dumps(filename).encode("ascii") + b"\n"
         await asyncio.to_thread(self._write_entry, filepath, header, content)
 

@@ -9,6 +9,8 @@ from jats_classes import Front
 from prometheus_client import Counter
 from pydantic import BaseModel, TypeAdapter
 
+from api.auth import APIKeyLevel
+
 logger = logging.getLogger(__name__)
 
 EXPORT_CACHE_REQUESTS = Counter(
@@ -70,46 +72,72 @@ class CacheInterface(abc.ABC):
     def __clean_path(path: str):
         return path.strip("/")
 
-    async def get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
-        data = await self._get(self.__clean_path(path), export_type, self.__clean_path(sub_path))
+    async def get(
+        self, path: str, api_key_level: APIKeyLevel, export_type: ExportType, sub_path: str = ""
+    ) -> str | None:
+        data = await self._get(self.__clean_path(path), api_key_level, export_type, self.__clean_path(sub_path))
         result = "hit" if data is not None else "miss"
         EXPORT_CACHE_REQUESTS.labels(type=export_type.value, result=result, cache=self.cache_name).inc()
         return data
 
-    async def get_file(self, path: str, export_type: ExportType, sub_path: str = "") -> tuple[bytes, str] | None:
-        data = await self._get_file(self.__clean_path(path), export_type, self.__clean_path(sub_path))
+    async def get_file(
+        self, path: str, api_key_level: APIKeyLevel, export_type: ExportType, sub_path: str = ""
+    ) -> tuple[bytes, str] | None:
+        data = await self._get_file(self.__clean_path(path), api_key_level, export_type, self.__clean_path(sub_path))
         result = "hit" if data is not None else "miss"
         EXPORT_CACHE_REQUESTS.labels(type=export_type.value, result=result, cache=self.cache_name).inc()
         return data
 
     @abc.abstractmethod
-    async def _get(self, path: str, export_type: ExportType, sub_path: str = "") -> str | None:
+    async def _get(
+        self, path: str, api_key_level: APIKeyLevel, export_type: ExportType, sub_path: str = ""
+    ) -> str | None:
         raise NotImplementedError
 
-    async def _get_file(self, path: str, export_type: ExportType, sub_path: str = "") -> tuple[bytes, str] | None:
-        value = await self._get(path, export_type, sub_path)
+    async def _get_file(
+        self, path: str, api_key_level: APIKeyLevel, export_type: ExportType, sub_path: str = ""
+    ) -> tuple[bytes, str] | None:
+        value = await self._get(path, api_key_level, export_type, sub_path)
         if value is None:
             return None
         data = json.loads(value)
         return base64.b64decode(data["content"]), data["filename"]
 
-    async def set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
-        await self._set(self.__clean_path(path), export_type, value, self.__clean_path(sub_path))
+    async def set(
+        self, path: str, api_key_levels: list[APIKeyLevel], export_type: ExportType, value: str, sub_path: str = ""
+    ) -> None:
+        await self._set(self.__clean_path(path), api_key_levels, export_type, value, self.__clean_path(sub_path))
 
     async def set_file(
-        self, path: str, export_type: ExportType, content: bytes, filename: str, sub_path: str = ""
+        self,
+        path: str,
+        api_key_levels: list[APIKeyLevel],
+        export_type: ExportType,
+        content: bytes,
+        filename: str,
+        sub_path: str = "",
     ) -> None:
-        await self._set_file(self.__clean_path(path), export_type, content, filename, self.__clean_path(sub_path))
+        await self._set_file(
+            self.__clean_path(path), api_key_levels, export_type, content, filename, self.__clean_path(sub_path)
+        )
 
     @abc.abstractmethod
-    async def _set(self, path: str, export_type: ExportType, value: str, sub_path: str = "") -> None:
+    async def _set(
+        self, path: str, api_key_levels: list[APIKeyLevel], export_type: ExportType, value: str, sub_path: str = ""
+    ) -> None:
         raise NotImplementedError
 
     async def _set_file(
-        self, path: str, export_type: ExportType, content: bytes, filename: str, sub_path: str = ""
+        self,
+        path: str,
+        api_key_levels: list[APIKeyLevel],
+        export_type: ExportType,
+        content: bytes,
+        filename: str,
+        sub_path: str = "",
     ) -> None:
         value = json.dumps({"content": base64.b64encode(content).decode("ascii"), "filename": filename})
-        await self._set(path, export_type, value, sub_path)
+        await self._set(path, api_key_levels, export_type, value, sub_path)
 
     async def delete(self, path: str, export_type: ExportType | None) -> None:
         await self._delete(self.__clean_path(path), export_type)
@@ -151,60 +179,75 @@ class CacheInterface(abc.ABC):
     async def _close(self):
         raise NotImplementedError
 
-    async def get_html(self, path: str, edit_links: bool, sub_path: str = "") -> HtmlData | None:
+    async def get_html(
+        self, path: str, api_key_level: APIKeyLevel, edit_links: bool, sub_path: str = ""
+    ) -> HtmlData | None:
         export_type = ExportType.HTML_EDIT_LINKS if edit_links else ExportType.HTML
-        cache_string = await self.get(path, export_type, sub_path)
+        cache_string = await self.get(path, api_key_level, export_type, sub_path)
         if cache_string is None:
             return None
         return json.loads(cache_string)
 
     async def set_html(
-        self, path: str, edit_links: bool, toc: str, header: str, metadata: str, content: str, sub_path: str = ""
+        self,
+        path: str,
+        api_key_levels: list[APIKeyLevel],
+        edit_links: bool,
+        toc: str,
+        header: str,
+        metadata: str,
+        content: str,
+        sub_path: str = "",
     ) -> None:
         export_type = ExportType.HTML_EDIT_LINKS if edit_links else ExportType.HTML
         await self.set(
             path,
+            api_key_levels,
             export_type,
             json.dumps({"toc": toc, "header": header, "metadata": metadata, "content": content}),
             sub_path,
         )
 
-    async def get_md(self, path: str, edit_links: bool, sub_path: str = "") -> str | None:
+    async def get_md(self, path: str, api_key_level: APIKeyLevel, edit_links: bool, sub_path: str = "") -> str | None:
         export_type = ExportType.MD_EDIT_LINKS if edit_links else ExportType.MD
-        return await self.get(path, export_type, sub_path)
+        return await self.get(path, api_key_level, export_type, sub_path)
 
-    async def set_md(self, path: str, edit_links: bool, md: str, sub_path: str = "") -> None:
+    async def set_md(
+        self, path: str, api_key_levels: list[APIKeyLevel], edit_links: bool, md: str, sub_path: str = ""
+    ) -> None:
         export_type = ExportType.MD_EDIT_LINKS if edit_links else ExportType.MD
-        await self.set(path, export_type, md, sub_path)
+        await self.set(path, api_key_levels, export_type, md, sub_path)
 
-    async def get_pdf(self, path: str, sub_path: str = "") -> tuple[bytes, str] | None:
-        return await self.get_file(path, ExportType.PDF, sub_path)
+    async def get_pdf(self, path: str, api_key_level: APIKeyLevel, sub_path: str = "") -> tuple[bytes, str] | None:
+        return await self.get_file(path, api_key_level, ExportType.PDF, sub_path)
 
-    async def set_pdf(self, path: str, content: bytes, filename: str, sub_path: str = "") -> None:
-        await self.set_file(path, ExportType.PDF, content, filename, sub_path)
+    async def set_pdf(
+        self, path: str, api_key_levels: list[APIKeyLevel], content: bytes, filename: str, sub_path: str = ""
+    ) -> None:
+        await self.set_file(path, api_key_levels, ExportType.PDF, content, filename, sub_path)
 
-    async def get_zip(self, path: str) -> tuple[bytes, str] | None:
-        return await self.get_file(path, ExportType.ZIP)
+    async def get_zip(self, path: str, api_key_level: APIKeyLevel) -> tuple[bytes, str] | None:
+        return await self.get_file(path, api_key_level, ExportType.ZIP)
 
-    async def set_zip(self, path: str, content: bytes, filename: str) -> None:
-        await self.set_file(path, ExportType.ZIP, content, filename)
+    async def set_zip(self, path: str, api_key_levels: list[APIKeyLevel], content: bytes, filename: str) -> None:
+        await self.set_file(path, api_key_levels, ExportType.ZIP, content, filename)
 
-    async def get_metadata(self, path: str) -> Front | None:
-        value = await self.get(path, ExportType.METADATA)
+    async def get_metadata(self, path: str, api_key_level: APIKeyLevel) -> Front | None:
+        value = await self.get(path, api_key_level, ExportType.METADATA)
         if value is None:
             return None
         return _FRONT_ADAPTER.validate_json(value)
 
-    async def set_metadata(self, path: str, metadata: Front) -> None:
+    async def set_metadata(self, path: str, api_key_levels: list[APIKeyLevel], metadata: Front) -> None:
         value = _FRONT_ADAPTER.dump_json(metadata).decode("utf-8")
-        await self.set(path, ExportType.METADATA, value)
+        await self.set(path, api_key_levels, ExportType.METADATA, value)
 
-    async def get_structure_tree(self, path: str) -> list[dict] | None:
-        value = await self.get(path, ExportType.STRUCTURE_TREE)
+    async def get_structure_tree(self, path: str, api_key_level: APIKeyLevel) -> list[dict] | None:
+        value = await self.get(path, api_key_level, ExportType.STRUCTURE_TREE)
         if value is None:
             return None
         return json.loads(value)
 
-    async def set_structure_tree(self, path: str, tree: list[dict]) -> None:
+    async def set_structure_tree(self, path: str, api_key_levels: list[APIKeyLevel], tree: list[dict]) -> None:
         value = json.dumps(tree)
-        await self.set(path, ExportType.STRUCTURE_TREE, value)
+        await self.set(path, api_key_levels, ExportType.STRUCTURE_TREE, value)
