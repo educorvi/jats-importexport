@@ -332,32 +332,32 @@
   font-weight: 700;
 }
 
-.article-content .table-wrap table:not([style=_4octextparaTabelleOhneRahmen]) :is(th, td) {
+.article-content .table-wrap table:not([data-style=_4octextparaTabelleOhneRahmen]) :is(th, td) {
   border: 1px solid var(--dguv-border);
 }
 
 /* ===================== Colors ====================== */
 
 .article-content .table-wrap table th,
-.article-content .table-wrap table[style=_4octextparaTabelleKopfblau] th,
-.article-content .table-wrap table[style=_4octextparaTabelleKopfSpalte1blau] th,
-.article-content .table-wrap table[style=_4octextparaTabelleKopfSpalte1blau] td:first-of-type {
+.article-content .table-wrap table[data-style=_4octextparaTabelleKopfblau] th,
+.article-content .table-wrap table[data-style=_4octextparaTabelleKopfSpalte1blau] th,
+.article-content .table-wrap table[data-style=_4octextparaTabelleKopfSpalte1blau] td:first-of-type {
   background: var(--dguv-primary);
   color: var(--dguv-white);
   border-color: var(--dguv-white);
 }
 
-.article-content .table-wrap table[style=_4octextparaTabelleKopfgrau] th,
-.article-content .table-wrap table[style=_4octextparaTabelleKopfSpalte1grau] th,
-.article-content .table-wrap table[style=_4octextparaTabelleKopfSpalte1grau] td:first-of-type {
+.article-content .table-wrap table[data-style=_4octextparaTabelleKopfgrau] th,
+.article-content .table-wrap table[data-style=_4octextparaTabelleKopfSpalte1grau] th,
+.article-content .table-wrap table[data-style=_4octextparaTabelleKopfSpalte1grau] td:first-of-type {
   background: var(--dguv-secondary);
   color: var(--dguv-white);
   border-color: var(--dguv-white);
 }
 
-.article-content .table-wrap table[style=_4octextparaTabelleKopfgruen] th,
-.article-content .table-wrap table[style=_4octextparaTabelleKopfSpalte1gruen] th,
-.article-content .table-wrap table[style=_4octextparaTabelleKopfSpalte1gruen] td:first-of-type {
+.article-content .table-wrap table[data-style=_4octextparaTabelleKopfgruen] th,
+.article-content .table-wrap table[data-style=_4octextparaTabelleKopfSpalte1gruen] th,
+.article-content .table-wrap table[data-style=_4octextparaTabelleKopfSpalte1gruen] td:first-of-type {
   background: var(--dguv-green);
   color: var(--dguv-black);
   border-color: var(--dguv-border);
