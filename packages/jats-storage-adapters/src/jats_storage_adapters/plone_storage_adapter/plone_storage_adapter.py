@@ -73,6 +73,11 @@ class PloneStorageAdapter(StorageAdapter):
     def get_path_from_url(self, url: str) -> str:
         return get_path_from_url(self.base_url, url)
 
+    def get_own_webcode_url(self, webcode: str | None) -> str | None:
+        if webcode is None:
+            return None
+        return f"{self.base_url}/resolvewebcode/{webcode}"
+
     # Upload related methods
 
     def upload_file(self, file: bytes, filename: str, container: str, status: str | None = None) -> str:

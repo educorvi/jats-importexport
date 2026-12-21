@@ -120,7 +120,12 @@ async def pdf_export(
     media_downloader = get_media_downloader(adapter)
     await asyncio.to_thread(document_part.replace_media_links, pdf_replace_media_links_callback, media_downloader)
     pdf_content, filename = await asyncio.to_thread(
-        PDF_EXPORTER.export_partial, document_part, front, pdf_variant.value, extra_level
+        PDF_EXPORTER.export_partial,
+        document_part,
+        front,
+        pdf_variant.value,
+        adapter.get_own_webcode_url(front.webcode),
+        extra_level,
     )
     if pdf_variant == DEFAULT_PDF_VARIANT:
         await PARTIAL_EXPORT_CACHE.set_pdf(

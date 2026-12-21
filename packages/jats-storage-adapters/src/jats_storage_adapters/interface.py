@@ -45,6 +45,10 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         """Retrieve the storage path from an absolute storage URL."""
         raise NotImplementedError
 
+    def get_own_webcode_url(self, webcode: str | None) -> str | None:
+        """Retrieve the full URL for the given webcode."""
+        raise NotImplementedError
+
     # Upload related methods
 
     @abc.abstractmethod

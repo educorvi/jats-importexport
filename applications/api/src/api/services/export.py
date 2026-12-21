@@ -226,7 +226,12 @@ async def pdf_export(path: str, api_key_level: APIKeyLevel, pdf_variant: PdfVari
         delete_dguv_hint(document, api_key_level)
         media_downloader = get_media_downloader(adapter)
         await asyncio.to_thread(document.replace_media_links, pdf_replace_media_links_callback, media_downloader)
-        pdf_content, filename = await asyncio.to_thread(PDF_EXPORTER.export, document, pdf_variant.value)
+        pdf_content, filename = await asyncio.to_thread(
+            PDF_EXPORTER.export,
+            document,
+            pdf_variant.value,
+            adapter.get_own_webcode_url(document.article.front.webcode),
+        )
         if pdf_variant == DEFAULT_PDF_VARIANT:
             await EXPORT_CACHE.set_pdf(
                 path, get_audience_api_key_levels(api_key_level, fetch_meta), pdf_content, filename
@@ -264,7 +269,13 @@ async def zip_export(path: str, api_key_level: APIKeyLevel):
 
         metadata = MetadataResponse(metadata=document_for_jats.article.front).model_dump(mode="json")
         zip_content, filename = await asyncio.to_thread(
-            ZIP_EXPORTER.export, document_for_jats, document_for_html, document_for_pdf, media, metadata
+            ZIP_EXPORTER.export,
+            document_for_jats,
+            document_for_html,
+            document_for_pdf,
+            media,
+            metadata,
+            adapter.get_own_webcode_url(document_for_jats.article.front.webcode),
         )
         await EXPORT_CACHE.set_zip(path, get_audience_api_key_levels(api_key_level, fetch_meta), zip_content, filename)
         return zip_content, filename
