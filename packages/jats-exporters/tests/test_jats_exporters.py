@@ -172,6 +172,25 @@ def test_html_exporter_lists_toc_sections_without_sec_type_and_named_content_tit
     assert entry.get_text() == "Scope"
 
 
+def test_html_exporter_moves_table_style_to_data_attribute():
+    xml = etree.fromstring(
+        b"""<article>
+            <front/>
+            <body>
+                <table-wrap id="tw-1"><label>Table 1</label>
+                    <table style="color: red; border: 0"><tbody><tr><td>cell</td></tr></tbody></table>
+                </table-wrap>
+            </body>
+        </article>"""
+    )
+
+    soup = BeautifulSoup(str(HtmlExporter().transform(xml)), "html.parser")
+    table = soup.find("table")
+    assert table is not None
+    assert not table.has_attr("style")
+    assert table["data-style"] == "color: red; border: 0"
+
+
 def test_html_exporter_drops_nested_graphics_from_toc_titles():
     xml = etree.fromstring(
         b"""<article xmlns:xlink="http://www.w3.org/1999/xlink">
@@ -574,7 +593,7 @@ def test_cleaned_html_preserves_legacy_and_math_cell_styles(exporter_class):
         </disp-formula>
     """
     soup = BeautifulSoup(exporter_class().export(doc), "html.parser")
-    assert [table.get("style") for table in soup.find_all("table")] == [
+    assert [table.get("data-style") for table in soup.find_all("table")] == [
         "_4octextparaTabelleOhneRahmen",
         "_4octextparaTabelleKopfgrau",
         "#D40A11;",
@@ -591,13 +610,12 @@ def test_html_cleaner_preserves_stylesheets_and_styles_on_allowed_elements():
     exporter = HtmlExporter()
     html = exporter._add_doctype(
         exporter._clean_fragment(
-            f'<style media="print">{css}</style><nav style="--spacing: 8px; padding: var(--spacing)">Text</nav>'
+            f'<style media="print">{css}</style>'
         )
     )
     soup = BeautifulSoup(html, "html.parser")
     assert soup.style["media"] == "print"
     assert soup.style.string == css
-    assert soup.nav["style"] == "--spacing: 8px; padding: var(--spacing)"
 
 
 @pytest.mark.parametrize("exporter_class", [HtmlExporter, HtmlExporterStandalone])

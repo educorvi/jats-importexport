@@ -239,8 +239,14 @@ class Front(JATSClassInterface):
                 else:
                     related_articles_map[_href] = _title or ""
 
-        # Publication Dates
-        pub_date_ausgabedatum = element_date(article_meta, "pub-date[@date-type='Ausgabedatum']")
+        # Publication Dates: prefer an explicit Ausgabedatum, otherwise use a pub-date without date-type
+        pub_dates = article_meta.findall("pub-date") if article_meta is not None else []
+        ausgabedatum_candidates = [p for p in pub_dates if p.get("date-type") == "Ausgabedatum"] + [
+            p for p in pub_dates if p.get("date-type") is None
+        ]
+        pub_date_ausgabedatum = next(
+            (date for date in (element_date(p, ".") for p in ausgabedatum_candidates) if date is not None), None
+        )
         pub_date_aktualisierte_fassung = element_date(article_meta, "pub-date[@date-type='AktualisierteFassung']")
         history_initial_publication = element_text(article_meta, "history/date[@date-type='initial-publication']/year")
         history_correction = element_text(article_meta, "history/date[@date-type='correction']/year")
@@ -373,14 +379,14 @@ class Front(JATSClassInterface):
                     ]),
                 ]),
                 _create_tag("pub-date", attributes={"date-type": "Ausgabedatum"}, children=[
-                    _create_tag("day", text=str(self.pub_date_ausgabedatum.day) if self.pub_date_ausgabedatum else None), # noqa: E501
-                    _create_tag("month", text=str(self.pub_date_ausgabedatum.month) if self.pub_date_ausgabedatum else None), # noqa: E501
-                    _create_tag("year", text=str(self.pub_date_ausgabedatum.year) if self.pub_date_ausgabedatum else None),  # noqa: E501
+                    _create_tag("day", text=str(self.pub_date_ausgabedatum.day)) if self.pub_date_ausgabedatum else None, # noqa: E501
+                    _create_tag("month", text=str(self.pub_date_ausgabedatum.month)) if self.pub_date_ausgabedatum else None, # noqa: E501
+                    _create_tag("year", text=str(self.pub_date_ausgabedatum.year) if self.pub_date_ausgabedatum else None), # year is required # noqa: E501
                 ]),
                 _create_tag("pub-date", attributes={"date-type": "AktualisierteFassung"}, children=[
-                    _create_tag("day", text=str(self.pub_date_aktualisierte_fassung.day) if self.pub_date_aktualisierte_fassung else None), # noqa: E501
-                    _create_tag("month", text=str(self.pub_date_aktualisierte_fassung.month) if self.pub_date_aktualisierte_fassung else None), # noqa: E501
-                    _create_tag("year", text=str(self.pub_date_aktualisierte_fassung.year) if self.pub_date_aktualisierte_fassung else None), # noqa: E501
+                    _create_tag("day", text=str(self.pub_date_aktualisierte_fassung.day)), # noqa: E501
+                    _create_tag("month", text=str(self.pub_date_aktualisierte_fassung.month)), # noqa: E501
+                    _create_tag("year", text=str(self.pub_date_aktualisierte_fassung.year)), # noqa: E501
                 ]) if self.pub_date_aktualisierte_fassung else None,
                 _create_tag("history", children=[
                     _create_tag("date", attributes={"date-type": "initial-publication"}, children=[

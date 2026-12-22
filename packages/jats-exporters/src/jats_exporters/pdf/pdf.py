@@ -48,14 +48,16 @@ class PdfExporter:
         """Initialize the PDF exporter with an HTML exporter."""
         self.html_exporter = HtmlExporter()
 
-    def export(self, document: JATSDocument, pdf_variant: str = "pdf/ua-2") -> tuple[bytes, str]:
+    def export(
+        self, document: JATSDocument, pdf_variant: str = "pdf/ua-2", own_webcode_url: str | None = None
+    ) -> tuple[bytes, str]:
         """Export the JATSDocument to a PDF file using WeasyPrint.
         Returns:
             A tuple containing the PDF bytes and the suggested filename.
         """
         front = document.article.front
         html = HTML(
-            string=self._get_html(document, front),
+            string=self._get_html(document, front, own_webcode_url=own_webcode_url),
             base_url=f"{self.ROOT.as_uri()}/",
             url_fetcher=SafeUrlFetcher(self.ROOT),
         )
@@ -67,14 +69,19 @@ class PdfExporter:
         return pdf_bytes, filename
 
     def export_partial(
-        self, part: JATSClassInterface, front: Front, pdf_variant: str = "pdf/ua-2", extra_level: int = 0
+        self,
+        part: JATSClassInterface,
+        front: Front,
+        pdf_variant: str = "pdf/ua-2",
+        own_webcode_url: str | None = None,
+        extra_level: int = 0,
     ) -> tuple[bytes, str]:
         """Export a part of the JATSDocument to a PDF file using WeasyPrint.
         Returns:
             A tuple containing the PDF bytes and the suggested filename.
         """
         html = HTML(
-            string=self._get_html(part, front, extra_level),
+            string=self._get_html(part, front, extra_level, own_webcode_url=own_webcode_url),
             base_url=f"{self.ROOT.as_uri()}/",
             url_fetcher=SafeUrlFetcher(self.ROOT),
         )
@@ -85,9 +92,11 @@ class PdfExporter:
 
         return pdf_bytes, filename
 
-    def _get_html(self, part: JATSClassInterface, front: Front, extra_level: int = 0) -> str:
+    def _get_html(
+        self, part: JATSClassInterface, front: Front, extra_level: int = 0, own_webcode_url: str | None = None
+    ) -> str:
         """Load and render the HTML for PDF generation."""
-        context = self._get_template_context(part, front, extra_level)
+        context = self._get_template_context(part, front, extra_level, own_webcode_url=own_webcode_url)
         with open(self.TEMPLATE, encoding="utf-8") as template_file:
             template: Template = Template(template_file.read())
             return self._render_mathml(template.render(**context))
@@ -120,7 +129,9 @@ class PdfExporter:
             formula.replace_with(image)
         return str(soup)
 
-    def _get_template_context(self, part: JATSClassInterface, front: Front, extra_level: int = 0) -> dict[str, Any]:
+    def _get_template_context(
+        self, part: JATSClassInterface, front: Front, extra_level: int = 0, own_webcode_url: str | None = None
+    ) -> dict[str, Any]:
         """Prepare the context for rendering the PDF template."""
         article_meta = front.to_dict()
         pdf_meta = {}
@@ -163,6 +174,7 @@ class PdfExporter:
         pdf_meta["generated_at"] = f"PDF erzeugt am {self._to_german_date(datetime.datetime.now())}"
         pdf_meta["fachbereich"] = f"Fachbereich {front.fachbereich}" if front.fachbereich else None
         pdf_meta["sachgebiet"] = f"Sachgebiet {front.sachgebiet}" if front.sachgebiet else None
+        pdf_meta["own_webcode_url"] = own_webcode_url
         if front.article_id:
             if pdf_meta["is_partial"]:
                 pdf_meta["footer_article_id"] = f"Auszug aus {front.article_id}"

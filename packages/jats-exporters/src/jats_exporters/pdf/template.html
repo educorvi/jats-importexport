@@ -61,8 +61,8 @@
         </div>
         <div class="article-info">
           <p>{{ pdf_meta.generated_at }}</p>
-          {% if article_meta.self_uri %}
-          <p>{{ article_meta.self_uri }}</p>
+          {% if pdf_meta.own_webcode_url %}
+          <p>{{ pdf_meta.own_webcode_url }}</p>
           {% endif %}
         </div>
       </div>

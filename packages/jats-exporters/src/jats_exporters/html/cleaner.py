@@ -50,7 +50,7 @@ _MATH_ATTRIBUTES: set[str] = set(
     mediummathspace minlabelspacing minsize mode movablelimits mslinethickness name
     nargs notation numalign occurrence open order overflow position rightoverhang
     rowalign rowlines rowspacing rowspan rquote rspace scope scriptlevel scriptminsize
-    scriptsizemultiplier separator separators shift side stackalign stretchy
+    scriptsizemultiplier separator separators shift side stackalign stretchy style
     subscriptshift superscriptshift symmetric thickmathspace thinmathspace type
     valign verythickmathspace verythinmathspace veryverythickmathspace
     veryverythinmathspace voffset width xref
@@ -58,10 +58,21 @@ _MATH_ATTRIBUTES: set[str] = set(
 )
 
 _TABLE_PARTS = {"table", "caption", "col", "colgroup", "thead", "tbody", "tfoot", "tr", "td", "th"}
-_TABLE_ATTRIBUTES = {"align", "bgcolor", "char", "charoff", "height", "valign", "width", "xml:lang"}
+_TABLE_ATTRIBUTES = {
+    "align",
+    "bgcolor",
+    "char",
+    "charoff",
+    "data-style",
+    "height",
+    "style",
+    "valign",
+    "width",
+    "xml:lang",
+}
 _CELL_ATTRIBUTES = {"abbr", "axis", "colspan", "headers", "nowrap", "rowspan", "scope"}
 _ATTRIBUTES: dict[str, set[str]] = {
-    "*": {"class", "id", "lang", "dir", "style", "title"},
+    "*": {"class", "id", "lang", "dir", "title"},
     "a": {"aria-label", "href"},
     "div": {
         "aria-level",
@@ -74,10 +85,11 @@ _ATTRIBUTES: dict[str, set[str]] = {
     },
     "img": {"alt", "height", "src", "width"},
     "nav": {"aria-label"},
-    "ol": {"start"},
+    "ol": {"start", "style"},
     "p": {"aria-level", "data-content-type"},
-    "span": {"data-content-type", "data-style-type", "data-toc-level"},
+    "span": {"data-content-type", "data-style-type", "data-toc-level", "style"},
     "style": {"media", "type"},
+    "ul": {"style"},
 }
 _MATH_TAGS.add("share")
 _ATTRIBUTES.update(dict.fromkeys(_MATH_TAGS, _MATH_ATTRIBUTES))
