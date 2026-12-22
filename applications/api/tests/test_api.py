@@ -224,6 +224,34 @@ def test_export_jats(mock_adapter):
     assert "API Test Article" in response.json()["jats"]
 
 
+@pytest.mark.parametrize(
+    "link_replacements",
+    [
+        {"DGUV Vorschrift 40": "javascript:alert(1)"},
+        {"DGUV Vorschrift 40": "data:text/html,hello"},
+        {"DGUV Vorschrift 40": "/relative/path"},
+        {"DGUV Vorschrift 40": "https://example.org/a b"},
+        {"DGUV Vorschrift 40": 'https://example.org/"onmouseover="x'},
+        {"DGUV Vorschrift 40": "https://example.org/<script>"},
+        {"DGUV Vorschrift 40": "https://example.org/" + "a" * 2100},
+        {"": "https://example.org/v40"},
+        {f"DGUV Vorschrift {i}": "https://example.org/v" for i in range(1001)},
+    ],
+)
+def test_export_with_link_replacements_rejects_unsafe_body(mock_adapter, link_replacements):
+    response = client.post("/export/jats?path=doc1", json={"link_replacements": link_replacements})
+    assert response.status_code == 422
+
+
+def test_export_with_link_replacements_accepts_valid_body(mock_adapter):
+    response = client.post(
+        "/export/jats?path=doc1",
+        json={"link_replacements": {"DGUV Vorschrift 40": "https://example.org/v40"}},
+    )
+    assert response.status_code == 200
+    assert "API Test Article" in response.json()["jats"]
+
+
 def test_export_html(mock_adapter):
     # Standard JSON accept
     response = client.get("/export/html?path=doc1")

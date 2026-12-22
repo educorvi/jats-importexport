@@ -19,6 +19,8 @@ class GetJATSDocumentOptions(TypedDict):
 
     include_edit_links: NotRequired[bool | None]
     replace_copyright_restricted_images: NotRequired[bool | None]
+    # Maps the exact matched text of a link candidate to the href that should be used for it.
+    link_replacements: NotRequired[dict[str, str] | None]
 
 
 class StorageAdapter(metaclass=abc.ABCMeta):

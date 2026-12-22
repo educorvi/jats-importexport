@@ -151,24 +151,34 @@ exp_document_metric = Summary(
 )
 
 
-async def jats_export(path: str, api_key_level: APIKeyLevel):
-    cached = await EXPORT_CACHE.get(path, api_key_level, ExportType.JATS)
+async def jats_export(path: str, api_key_level: APIKeyLevel, link_replacements: dict[str, str] | None = None):
+    use_cache = not link_replacements
+    cached = await EXPORT_CACHE.get(path, api_key_level, ExportType.JATS) if use_cache else None
     if cached:
         return JatsDocumentResponse(jats=cached)
     with exp_metric.labels("jats").time(), exp_document_metric.labels("jats", path).time():
-        document, fetch_meta = await __load_document(path, build_get_jats_document_options(api_key_level))
+        document, fetch_meta = await __load_document(
+            path, build_get_jats_document_options(api_key_level, link_replacements=link_replacements)
+        )
         jats = await asyncio.to_thread(JATS_EXPORTER.export, document)
-        await EXPORT_CACHE.set(path, get_audience_api_key_levels(api_key_level, fetch_meta), ExportType.JATS, jats)
+        if use_cache:
+            await EXPORT_CACHE.set(path, get_audience_api_key_levels(api_key_level, fetch_meta), ExportType.JATS, jats)
         return JatsDocumentResponse(jats=jats)
 
 
-async def html_export(path: str, api_key_level: APIKeyLevel, include_edit_links: bool = False):
-    cached = await EXPORT_CACHE.get_html(path, api_key_level, include_edit_links)
+async def html_export(
+    path: str,
+    api_key_level: APIKeyLevel,
+    include_edit_links: bool = False,
+    link_replacements: dict[str, str] | None = None,
+):
+    use_cache = not link_replacements
+    cached = await EXPORT_CACHE.get_html(path, api_key_level, include_edit_links) if use_cache else None
     if cached:
         return HtmlDocumentResponse(**cached)
     with exp_metric.labels("html").time(), exp_document_metric.labels("html", path).time():
         document, fetch_meta = await __load_document(
-            path, build_get_jats_document_options(api_key_level, include_edit_links)
+            path, build_get_jats_document_options(api_key_level, include_edit_links, link_replacements)
         )
         delete_dguv_hint(document, api_key_level)
         await _replace_related_articles_webcode_with_url(document, get_adapter_instance())
@@ -176,52 +186,67 @@ async def html_export(path: str, api_key_level: APIKeyLevel, include_edit_links:
             toc, header, metadata, content = await asyncio.to_thread(HTML_EXPORTER.export_parts, document)
         except ValueError as e:
             raise HTTPException(status_code=500, detail=f"HTML export failed: {str(e)}")
-        await EXPORT_CACHE.set_html(
-            path,
-            get_audience_api_key_levels(api_key_level, fetch_meta),
-            include_edit_links,
-            toc,
-            header,
-            metadata,
-            content,
-        )
+        if use_cache:
+            await EXPORT_CACHE.set_html(
+                path,
+                get_audience_api_key_levels(api_key_level, fetch_meta),
+                include_edit_links,
+                toc,
+                header,
+                metadata,
+                content,
+            )
         return HtmlDocumentResponse(toc=toc, header=header, metadata=metadata, content=content)
 
 
-async def md_export(path: str, api_key_level: APIKeyLevel, include_edit_links: bool = False):
-    if include_edit_links:
-        cached = await EXPORT_CACHE.get(path, api_key_level, ExportType.MD_EDIT_LINKS)
-    else:
-        cached = await EXPORT_CACHE.get(path, api_key_level, ExportType.MD)
-    if cached:
-        return MarkdownDocumentResponse(md=cached)
+async def md_export(
+    path: str,
+    api_key_level: APIKeyLevel,
+    include_edit_links: bool = False,
+    link_replacements: dict[str, str] | None = None,
+):
+    use_cache = not link_replacements
+    if use_cache:
+        if include_edit_links:
+            cached = await EXPORT_CACHE.get(path, api_key_level, ExportType.MD_EDIT_LINKS)
+        else:
+            cached = await EXPORT_CACHE.get(path, api_key_level, ExportType.MD)
+        if cached:
+            return MarkdownDocumentResponse(md=cached)
     with exp_metric.labels("md").time(), exp_document_metric.labels("md", path).time():
         document, fetch_meta = await __load_document(
-            path, build_get_jats_document_options(api_key_level, include_edit_links)
+            path, build_get_jats_document_options(api_key_level, include_edit_links, link_replacements)
         )
         delete_dguv_hint(document, api_key_level)
         await _replace_related_articles_webcode_with_url(document, get_adapter_instance())
         md_content = await asyncio.to_thread(MARKDOWN_EXPORTER.export, document)
-        if include_edit_links:
-            await EXPORT_CACHE.set(
-                path, get_audience_api_key_levels(api_key_level, fetch_meta), ExportType.MD_EDIT_LINKS, md_content
-            )
-        else:
-            await EXPORT_CACHE.set(
-                path, get_audience_api_key_levels(api_key_level, fetch_meta), ExportType.MD, md_content
-            )
+        if use_cache:
+            if include_edit_links:
+                await EXPORT_CACHE.set(
+                    path, get_audience_api_key_levels(api_key_level, fetch_meta), ExportType.MD_EDIT_LINKS, md_content
+                )
+            else:
+                await EXPORT_CACHE.set(
+                    path, get_audience_api_key_levels(api_key_level, fetch_meta), ExportType.MD, md_content
+                )
         return MarkdownDocumentResponse(md=md_content)
 
 
-async def pdf_export(path: str, api_key_level: APIKeyLevel, pdf_variant: PdfVariantEnum = DEFAULT_PDF_VARIANT):
-    if pdf_variant == DEFAULT_PDF_VARIANT:
+async def pdf_export(
+    path: str,
+    api_key_level: APIKeyLevel,
+    pdf_variant: PdfVariantEnum = DEFAULT_PDF_VARIANT,
+    link_replacements: dict[str, str] | None = None,
+):
+    use_cache = not link_replacements and pdf_variant == DEFAULT_PDF_VARIANT
+    if use_cache:
         cached = await EXPORT_CACHE.get_pdf(path, api_key_level)
         if cached is not None:
             return cached
     with exp_metric.labels("pdf").time(), exp_document_metric.labels("pdf", path).time():
         adapter = get_adapter_instance()
         document, fetch_meta = await __load_document(
-            path, build_get_jats_document_options(api_key_level), adapter=adapter
+            path, build_get_jats_document_options(api_key_level, link_replacements=link_replacements), adapter=adapter
         )
         delete_dguv_hint(document, api_key_level)
         media_downloader = get_media_downloader(adapter)
@@ -232,21 +257,22 @@ async def pdf_export(path: str, api_key_level: APIKeyLevel, pdf_variant: PdfVari
             pdf_variant.value,
             adapter.get_own_webcode_url(document.article.front.webcode),
         )
-        if pdf_variant == DEFAULT_PDF_VARIANT:
+        if use_cache:
             await EXPORT_CACHE.set_pdf(
                 path, get_audience_api_key_levels(api_key_level, fetch_meta), pdf_content, filename
             )
         return pdf_content, filename
 
 
-async def zip_export(path: str, api_key_level: APIKeyLevel):
-    cached = await EXPORT_CACHE.get_zip(path, api_key_level)
+async def zip_export(path: str, api_key_level: APIKeyLevel, link_replacements: dict[str, str] | None = None):
+    use_cache = not link_replacements
+    cached = await EXPORT_CACHE.get_zip(path, api_key_level) if use_cache else None
     if cached is not None:
         return cached
     with exp_metric.labels("zip").time(), exp_document_metric.labels("zip", path).time():
         adapter = get_adapter_instance()
         document_for_jats, fetch_meta = await __load_document(
-            path, build_get_jats_document_options(api_key_level), adapter=adapter
+            path, build_get_jats_document_options(api_key_level, link_replacements=link_replacements), adapter=adapter
         )
         document_for_pdf = copy.deepcopy(document_for_jats)
         delete_dguv_hint(document_for_pdf, api_key_level)
@@ -277,7 +303,10 @@ async def zip_export(path: str, api_key_level: APIKeyLevel):
             metadata,
             adapter.get_own_webcode_url(document_for_jats.article.front.webcode),
         )
-        await EXPORT_CACHE.set_zip(path, get_audience_api_key_levels(api_key_level, fetch_meta), zip_content, filename)
+        if use_cache:
+            await EXPORT_CACHE.set_zip(
+                path, get_audience_api_key_levels(api_key_level, fetch_meta), zip_content, filename
+            )
         return zip_content, filename
 
 

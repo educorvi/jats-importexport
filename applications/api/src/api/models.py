@@ -1,7 +1,8 @@
 from enum import StrEnum
+from urllib.parse import urlparse
 
 from jats_classes import Front
-from pydantic import BaseModel, Field, RootModel
+from pydantic import BaseModel, Field, RootModel, field_validator
 
 # HTTP Error Responses
 
@@ -152,3 +153,45 @@ class ListFachbereicheTreeResponse(BaseModel):
 
 class AsyncExportAccepted(BaseModel):
     status: str = Field(description="The status of the export")
+
+
+MAX_LINK_REPLACEMENTS = 1000
+MAX_LINK_REPLACEMENT_TEXT_LENGTH = 256
+MAX_LINK_REPLACEMENT_HREF_LENGTH = 2048
+_LINK_REPLACEMENT_ALLOWED_SCHEMES = frozenset({"http", "https"})
+_LINK_REPLACEMENT_FORBIDDEN_HREF_CHARS = frozenset("<>\"'`\\()[]")
+
+
+class LinkReplacementsRequest(BaseModel):
+    """Request body for exports that replace matched link candidates with custom hrefs."""
+
+    link_replacements: dict[str, str] = Field(
+        default_factory=dict,
+        max_length=MAX_LINK_REPLACEMENTS,
+        description=(
+            "Maps the exact text of a link candidate (e.g. 'DGUV Vorschrift 40') to the href it should link to."
+            " Only http and https URLs are accepted."
+        ),
+        examples=[{"DGUV Vorschrift 40": "https://example.org/v40"}],
+    )
+
+    @field_validator("link_replacements")
+    @classmethod
+    def validate_link_replacements(cls, value: dict[str, str]) -> dict[str, str]:
+        for text, href in value.items():
+            if not text.strip() or len(text) > MAX_LINK_REPLACEMENT_TEXT_LENGTH:
+                raise ValueError(f"Link text must be 1-{MAX_LINK_REPLACEMENT_TEXT_LENGTH} characters long.")
+            if not href or len(href) > MAX_LINK_REPLACEMENT_HREF_LENGTH:
+                raise ValueError(f"Link URL must be 1-{MAX_LINK_REPLACEMENT_HREF_LENGTH} characters long.")
+            parsed = urlparse(href)
+            if parsed.scheme.lower() not in _LINK_REPLACEMENT_ALLOWED_SCHEMES or not parsed.netloc:
+                raise ValueError("Link URLs must be absolute http or https URLs.")
+            if any(
+                char.isspace()
+                or ord(char) < 0x20
+                or ord(char) == 0x7F
+                or char in _LINK_REPLACEMENT_FORBIDDEN_HREF_CHARS
+                for char in href
+            ):
+                raise ValueError("Link URLs must not contain whitespace, control characters or any of <>\"'`\\()[]).")
+        return value

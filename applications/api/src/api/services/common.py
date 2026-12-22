@@ -117,10 +117,12 @@ async def resolve_path_with_sub_path(
 def build_get_jats_document_options(
     api_key_level: APIKeyLevel,
     include_edit_links: bool | None = None,
+    link_replacements: dict[str, str] | None = None,
 ) -> GetJATSDocumentOptions:
     return {
         "include_edit_links": include_edit_links,
         "replace_copyright_restricted_images": not api_key_level.satisfies(APIKeyLevel.MANAGER_INTERNAL),
+        "link_replacements": link_replacements,
     }
 
 
