@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 LINK_REPLACEMENTS_DESCRIPTION = (
     "Same output as the corresponding `GET /export` endpoint, but each link candidate whose matched text is a key"
     " in `link_replacements` links to the provided URL instead of the matching article."
-    " Results are not cached."
+    " Results with a non-empty `link_replacements` are not cached."
 )
 
 

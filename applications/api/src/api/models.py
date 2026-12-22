@@ -193,5 +193,5 @@ class LinkReplacementsRequest(BaseModel):
                 or char in _LINK_REPLACEMENT_FORBIDDEN_HREF_CHARS
                 for char in href
             ):
-                raise ValueError("Link URLs must not contain whitespace, control characters or any of <>\"'`\\()[]).")
+                raise ValueError("Link URLs must not contain whitespace, control characters, or any of <>\"'`\\()[].")
         return value
