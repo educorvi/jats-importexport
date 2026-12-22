@@ -701,15 +701,27 @@ def make_article_with_content(content_raw: str) -> Article:
     return Article(front=Front.empty(), body=Body(sections=[section]), back=None)
 
 
-def test_link_candidate_detection_with_article_namespaces(clean_env, mocker):
-    os.environ["IEH_BASE_URL"] = "http://ieh.example.test"
-    with httpx.Client() as client:
-        service = PloneDownloadService("http://plone.example.test/Plone", client)
-        mocker.patch.object(
-            service,
-            "_PloneDownloadService__get_href_from_article_id",
-            return_value="https://plone.example.test/articles/123",
+@pytest.mark.parametrize("language, article_slug", [("en", "123-en"), ("fr", "123-de")])
+def test_link_candidate_detection_with_article_namespaces(monkeypatch, language, article_slug):
+    monkeypatch.setenv("IEH_BASE_URL", "http://ieh.example.test")
+    monkeypatch.setenv("PLONE_EXTERNAL_URL", "https://plone.example.test/rules/")
+    internal_url = "http://traefik:8081/Plone"
+
+    def search(request: httpx.Request) -> httpx.Response:
+        assert request.method == "POST"
+        assert request.url == f"{internal_url}/@querystring-search"
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {"@id": f"{internal_url}/articles/123-de", "xml_lang": "de"},
+                    {"@id": f"{internal_url}/articles/123-en", "xml_lang": "en"},
+                ]
+            },
         )
+
+    with httpx.Client(transport=httpx.MockTransport(search)) as client:
+        service = PloneDownloadService(internal_url, client)
         section = Section(
             sec_type="main",
             label_title_raw="<title>Main</title>",
@@ -722,14 +734,14 @@ def test_link_candidate_detection_with_article_namespaces(clean_env, mocker):
             sections=[],
         )
 
-        service._PloneDownloadService__find_and_replace_links_in_section(None, "de", section)
+        service._PloneDownloadService__find_and_replace_links_in_section(None, language, section)
 
         root = etree.fromstring(
             f'<root xmlns:mml="http://www.w3.org/1998/Math/MathML" '
             f'xmlns:xlink="http://www.w3.org/1999/xlink">{section.content_raw}</root>'
         )
         article_link = root.xpath(
-            './/ext-link[@xlink:href="https://plone.example.test/articles/123"]',
+            f'.//ext-link[@xlink:href="https://plone.example.test/rules/articles/{article_slug}"]',
             namespaces={"xlink": "http://www.w3.org/1999/xlink"},
         )
         assert len(article_link) == 1
