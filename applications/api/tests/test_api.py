@@ -26,7 +26,7 @@ client = TestClient(app)
 # ----------------------------------------------------
 
 VALID_JATS_XML = """<?xml version="1.0" encoding="UTF-8"?>
-<article>
+<article xml:lang="en">
     <front>
         <journal-meta>
             <journal-id/>
@@ -35,7 +35,12 @@ VALID_JATS_XML = """<?xml version="1.0" encoding="UTF-8"?>
         <article-meta>
             <title-group>
                 <article-title>API Test Article</article-title>
+                <subtitle>API Test Subtitle</subtitle>
             </title-group>
+            <pub-date>
+                <year/>
+            </pub-date>
+            <abstract/>
         </article-meta>
     </front>
     <body>
@@ -49,7 +54,7 @@ VALID_JATS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 XML_WITH_IMAGE = """<?xml version="1.0" encoding="UTF-8"?>
-<article xmlns:xlink="http://www.w3.org/1999/xlink">
+<article xmlns:xlink="http://www.w3.org/1999/xlink" xml:lang="en">
     <front>
         <journal-meta>
             <journal-id/>
@@ -58,7 +63,12 @@ XML_WITH_IMAGE = """<?xml version="1.0" encoding="UTF-8"?>
         <article-meta>
             <title-group>
                 <article-title>Image Reference Article</article-title>
+                <subtitle>Image Reference Subtitle</subtitle>
             </title-group>
+            <pub-date>
+                <year/>
+            </pub-date>
+            <abstract/>
         </article-meta>
     </front>
     <body>
@@ -130,7 +140,7 @@ class MockStorageAdapter(StorageAdapter):
         if path == "nonexistent":
             raise PathNotFoundExpection(path)
         # Return a valid JATSDocument
-        return JATSDocument.from_xml(VALID_JATS_XML, xsd_path=None), {}
+        return JATSDocument.from_xml(VALID_JATS_XML), {}
 
     def get_jats_document_part(self, path: str, sub_path: str, options: GetJATSDocumentOptions | None = None) -> tuple[JATSClassInterface, Front]:
         raise NotImplementedError("get_jats_document_part is not implemented in MockStorageAdapter")
@@ -141,8 +151,8 @@ class MockStorageAdapter(StorageAdapter):
     def get_structure_tree(self, path: str, max_level: int | None = None) -> list[dict]:
         raise NotImplementedError("get_structure_tree is not implemented in MockStorageAdapter")
 
-    def get_review_state(self, path: str) -> str | None:
-        return "published"
+    def get_state(self, path: str) -> str | None:
+        return "veröffentlicht"
 
     def get_related_articles(self, path: str) -> tuple[list[str], list[str]]:
         return [], []
@@ -506,11 +516,11 @@ def test_auth_accepts_correct_key(mocker, mock_adapter):
     assert response.status_code == 200
 
 
-@pytest.mark.parametrize("review_state, allowed", [("published", True), ("draft", False)])
-async def test_external_key_export_restricted_by_review_state(mocker, review_state, allowed):
-    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["published"])
+@pytest.mark.parametrize("state, allowed", [("veröffentlicht", True), ("Entwurf", False)])
+async def test_external_key_export_restricted_by_state(mocker, state, allowed):
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["veröffentlicht"])
     adapter = mocker.Mock()
-    adapter.get_review_state.return_value = review_state
+    adapter.get_state.return_value = state
     mocker.patch("api.services.common.get_adapter_instance", return_value=adapter)
 
     if allowed:
@@ -522,9 +532,9 @@ async def test_external_key_export_restricted_by_review_state(mocker, review_sta
 
 
 async def test_external_key_export_missing_article_is_not_found(mocker):
-    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["published"])
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["veröffentlicht"])
     adapter = mocker.Mock()
-    adapter.get_review_state.side_effect = PathNotFoundExpection("doc1")
+    adapter.get_state.side_effect = PathNotFoundExpection("doc1")
     mocker.patch("api.services.common.get_adapter_instance", return_value=adapter)
 
     with pytest.raises(HTTPException) as exc:
@@ -532,13 +542,13 @@ async def test_external_key_export_missing_article_is_not_found(mocker):
     assert exc.value.status_code == 404
 
 
-async def test_internal_key_bypasses_review_state_check(mocker):
-    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["published"])
+async def test_internal_key_bypasses_state_check(mocker):
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["veröffentlicht"])
     adapter = mocker.Mock()
     mocker.patch("api.services.common.get_adapter_instance", return_value=adapter)
 
     await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_INTERNAL)
-    adapter.get_review_state.assert_not_called()
+    adapter.get_state.assert_not_called()
 
 
 async def test_external_key_with_empty_allow_list_is_not_found(mocker):

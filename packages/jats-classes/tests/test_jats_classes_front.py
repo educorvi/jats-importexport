@@ -16,8 +16,8 @@ from jats_examples.front import (
 )
 from lxml import etree
 
-XSD_PATH = str(Path(jats_classes.__file__).parent / "schema" / "dguv_jats.xsd")
-XML_SCHEMA = xmlschema.XMLSchema(XSD_PATH)
+# XSD_PATH = str(Path(jats_classes.__file__).parent / "schema" / "dguv_jats.xsd")
+# XML_SCHEMA = xmlschema.XMLSchema(XSD_PATH)
 
 
 # --------------------------------------------------
@@ -142,7 +142,7 @@ def _check_complete_front_xml(xml_element: etree._Element):
 
 
 def test_front_from_xml_complete():
-    doc = JATSDocument.from_xml_with_parsed_schema(COMPLETE_FRONT, XML_SCHEMA)
+    doc = JATSDocument.from_xml(COMPLETE_FRONT)
     front = doc.article.front
     _check_complete_front(front)
 
@@ -159,16 +159,8 @@ def test_front_empty_has_expected_defaults():
     assert front.ueberschriften_mit_nummerierung is False
 
 
-def test_front_missing_title_returns_none():
-    doc = JATSDocument.from_xml(FRONT_WITHOUT_TITLE, None)
-    front = doc.article.front
-
-    assert front.title is None
-    assert front.article_subtitle == []
-
-
 def test_front_from_xml_normalizes_metadata_whitespace():
-    doc = JATSDocument.from_xml(FRONT_WITH_WHITESPACE, xsd_path=None)
+    doc = JATSDocument.from_xml(FRONT_WITH_WHITESPACE)
     front = doc.article.front
 
     assert front.journal_id == "journal-123"
@@ -183,7 +175,7 @@ def test_front_from_xml_normalizes_metadata_whitespace():
 
 
 def test_front_to_xml_contains_serialized_metadata():
-    doc = JATSDocument.from_xml_with_parsed_schema(COMPLETE_FRONT, XML_SCHEMA)
+    doc = JATSDocument.from_xml(COMPLETE_FRONT)
     front = doc.article.front
     _check_complete_front(front)
 
@@ -223,7 +215,7 @@ def test_front_from_dict_accepts_complete_metadata():
 
 
 def test_front_to_dict_serializes_complete_metadata():
-    doc = JATSDocument.from_xml_with_parsed_schema(COMPLETE_FRONT, XML_SCHEMA)
+    doc = JATSDocument.from_xml(COMPLETE_FRONT)
     front = doc.article.front
     assert front.to_dict() == FRONT_DICT
 
@@ -264,10 +256,11 @@ def test_front_from_dict_accepts_legacy_single_subtitle():
 @pytest.mark.parametrize(
     ("xml_content", "error_message"),
     [
+        (FRONT_WITHOUT_TITLE, "title"),
         (FRONT_MISSING_JOURNAL_META, "journal-meta"),
         (FRONT_MISSING_ARTICLE_META, "article-meta"),
     ],
 )
 def test_front_requires_journal_and_article_metadata(xml_content, error_message):
     with pytest.raises(ValueError, match=error_message):
-        doc = JATSDocument.from_xml(xml_content, xsd_path=None)
+        doc = JATSDocument.from_xml(xml_content)

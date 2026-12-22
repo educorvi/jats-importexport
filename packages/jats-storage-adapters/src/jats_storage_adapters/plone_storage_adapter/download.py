@@ -54,7 +54,7 @@ EDIT_PI_PLONE = EDIT_PI.format(url="{url}/edit")
 # review state mapping from vur workflow
 # status in plone with vur workflow -> status in jats
 REVIEW_STATE_MAPPING: dict[str, str] = {
-    "internally_published": "veröffentlicht",  # yes, also published
+    "internally_published": "intern veröffentlicht",
     "published": "veröffentlicht",
     "private": "privat",
     "draft": "Entwurf",
@@ -569,8 +569,11 @@ class PloneDownloadService:
         front = self.__fetch_front(article, resolve_related_items=resolve_related_items)
         return front
 
-    def get_review_state(self, url: str) -> str | None:
-        return self.__get_json(url, None).get("review_state")
+    def get_state(self, url: str) -> str | None:
+        review_state = self.__get_json(url, None).get("review_state")
+        if review_state is None:
+            return None
+        return REVIEW_STATE_MAPPING.get(review_state)
 
     def get_related_articles(self, path: str) -> tuple[list[str], list[str]]:
         path_set_related: set[str] = set()

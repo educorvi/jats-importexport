@@ -121,6 +121,29 @@ def test_plone_storage_adapter_lists_only_requested_range(clean_env, mocker):
     }
 
 
+def test_plone_storage_adapter_restricts_by_jats_state(clean_env, mocker):
+    os.environ["PLONE_BASE_URL"] = "http://localhost:8080/Plone"
+    os.environ["PLONE_USERNAME"] = "admin"
+    os.environ["PLONE_PASSWORD"] = "secret"
+    adapter = PloneStorageAdapter()
+    mock_post = mocker.patch.object(
+        adapter.httpx_client,
+        "post",
+        return_value=make_response(json={"items": [], "items_total": 0}, method="POST"),
+    )
+
+    adapter.list_articles(restrict_statuses=["veröffentlicht", "Entwurf"])
+    assert mock_post.call_args.kwargs["json"]["query"][-1] == {
+        "i": "review_state",
+        "o": "plone.app.querystring.operation.selection.any",
+        "v": ["published", "draft"],
+    }
+
+    mock_post.reset_mock()
+    assert adapter.list_articles(restrict_statuses=["unbekannt"]) == ([], 0)
+    mock_post.assert_not_called()
+
+
 # ----------------------------------------------------
 # Tests for PloneStorageAdapter Upload File
 # ----------------------------------------------------

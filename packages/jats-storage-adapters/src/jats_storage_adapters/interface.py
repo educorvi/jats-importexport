@@ -166,8 +166,8 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         return self.get_jats_document(path)[0].article.front
 
     @abc.abstractmethod
-    def get_review_state(self, path: str) -> str | None:
-        """Return the raw workflow review state of the article at ``path`` (e.g. ``published``).
+    def get_state(self, path: str) -> str | None:
+        """Return the JATS publication state of the article at ``path`` (e.g. ``veröffentlicht``).
 
         Raises ``PathNotFoundExpection`` if no article exists at ``path``.
         """
@@ -243,7 +243,7 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         ``get_webcodes`` determines whether to list the webcodes for the articles instead of their paths.
         ``batch_start`` is the zero-based index of the first article. A
         ``None`` ``batch_size`` requests all remaining articles.
-        ``restrict_statuses`` limits results to articles with the specified statuses. None means no restriction.
+        ``restrict_statuses`` limits results to articles with the specified JATS states. None means no restriction.
         """
         raise NotImplementedError
 

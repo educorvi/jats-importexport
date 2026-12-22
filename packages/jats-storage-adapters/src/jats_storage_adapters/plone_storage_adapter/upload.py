@@ -31,10 +31,10 @@ logger = logging.getLogger(__name__)
 
 # vur workflow mapping
 # status in jats -> plone transitions to convert the initial plone status (draft) to the desired status
-PLONE_VEROEFFENTLICHT_TRANSITION: str = os.environ.get("PLONE_VEROEFFENTLICHT_TRANSITION") or "publish_internally"
+PLONE_VEROEFFENTLICHT_TRANSITION: str = os.environ.get("PLONE_VEROEFFENTLICHT_TRANSITION") or "publish"
 WORKFLOW_MAPPING: dict[str, list[str]] = {
     "intern veröffentlicht": ["publish_internally"],
-    "veröffentlicht": [PLONE_VEROEFFENTLICHT_TRANSITION],  # yes, also internally published by default
+    "veröffentlicht": [PLONE_VEROEFFENTLICHT_TRANSITION],
     "Entwurf": [],
     "privat": ["make_private"],
 }
