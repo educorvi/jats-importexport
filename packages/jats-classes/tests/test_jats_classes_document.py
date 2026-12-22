@@ -7,8 +7,8 @@ from jats_classes import JATSDocument
 from jats_examples.base import MINIMAL_VALID_JATS, VALID_JATS_WITH_BACK, INVALID_STRUCTURE_LIST
 from lxml.etree import XMLSyntaxError
 
-XSD_PATH = str(Path(jats_classes.__file__).parent / "schema" / "dguv_jats.xsd")
-XML_SCHEMA = xmlschema.XMLSchema(XSD_PATH)
+# XSD_PATH = str(Path(jats_classes.__file__).parent / "schema" / "dguv_jats.xsd")
+# XML_SCHEMA = xmlschema.XMLSchema(XSD_PATH)
 
 
 # --------------------------------------------------
@@ -17,21 +17,21 @@ XML_SCHEMA = xmlschema.XMLSchema(XSD_PATH)
 
 
 def test_jats_document_from_xml_minimal_valid():
-    doc = JATSDocument.from_xml(MINIMAL_VALID_JATS, xsd_path=None)
+    doc = JATSDocument.from_xml(MINIMAL_VALID_JATS, validate=False)
     assert isinstance(doc, JATSDocument)
     assert doc.article.front.title == "Minimal Valid JATS Article"
 
-    doc = JATSDocument.from_xml_with_parsed_schema(MINIMAL_VALID_JATS, xml_schema=XML_SCHEMA)
+    doc = JATSDocument.from_xml(MINIMAL_VALID_JATS)
     assert isinstance(doc, JATSDocument)
     assert doc.article.front.title == "Minimal Valid JATS Article"
 
 
 def test_jats_document_from_xml_valid_with_back():
-    doc = JATSDocument.from_xml(VALID_JATS_WITH_BACK, xsd_path=None)
+    doc = JATSDocument.from_xml(VALID_JATS_WITH_BACK, validate=False)
     assert isinstance(doc, JATSDocument)
     assert doc.article.front.title == "Minimal Valid JATS Article"
 
-    doc = JATSDocument.from_xml_with_parsed_schema(VALID_JATS_WITH_BACK, xml_schema=XML_SCHEMA)
+    doc = JATSDocument.from_xml(VALID_JATS_WITH_BACK)
     assert isinstance(doc, JATSDocument)
     assert doc.article.front.title == "Minimal Valid JATS Article"
 
@@ -84,19 +84,22 @@ def test_jats_document_from_xml_valid_with_back():
 def test_jats_document_from_xml_invalid_structure():
     for invalid_xml in INVALID_STRUCTURE_LIST:
         with pytest.raises(ValueError):
-            JATSDocument.from_xml(invalid_xml, xsd_path=None)
+            JATSDocument.from_xml(invalid_xml, validate=False)
 
     for invalid_xml in INVALID_STRUCTURE_LIST:
         with pytest.raises(ValueError):
-            JATSDocument.from_xml_with_parsed_schema(invalid_xml, xml_schema=XML_SCHEMA)
+            JATSDocument.from_xml(invalid_xml)
 
 
 @pytest.mark.parametrize("xml_content", ["", "<article>"])
 def test_jats_document_from_xml_malformed_or_empty(xml_content):
     with pytest.raises(XMLSyntaxError):
-        JATSDocument.from_xml(xml_content, xsd_path=None)
+        JATSDocument.from_xml(xml_content, validate=False)
+
+    with pytest.raises(ValueError):
+        JATSDocument.from_xml(xml_content)
 
 
-def test_jats_document_from_xml_xsd_not_found():
-    with pytest.raises(FileNotFoundError, match="XSD file not found"):
-        JATSDocument.from_xml(MINIMAL_VALID_JATS, xsd_path="nonexistent_file.xsd")
+# def test_jats_document_from_xml_xsd_not_found():
+#     with pytest.raises(FileNotFoundError, match="XSD file not found"):
+#         JATSDocument.from_xml(MINIMAL_VALID_JATS, xsd_path="nonexistent_file.xsd")
