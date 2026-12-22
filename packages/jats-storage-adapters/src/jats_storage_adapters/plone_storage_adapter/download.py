@@ -572,8 +572,11 @@ class PloneDownloadService:
         front = self.__fetch_front(article, resolve_related_items=resolve_related_items)
         return front
 
-    def get_state(self, url: str) -> str:
-        return self.__plone_status_to_jats_status(self.__get_json(url, None).get("review_state"))
+    def get_state(self, url: str) -> str | None:
+        review_state = self.__get_json(url, None).get("review_state")
+        if review_state is None:
+            return None
+        return REVIEW_STATE_MAPPING.get(review_state)
 
     def get_related_articles(self, path: str) -> tuple[list[str], list[str]]:
         path_set_related: set[str] = set()
