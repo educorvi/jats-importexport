@@ -7,6 +7,7 @@ import base64
 import json
 import logging
 import mimetypes
+import os
 import re
 
 import httpx
@@ -30,9 +31,10 @@ logger = logging.getLogger(__name__)
 
 # vur workflow mapping
 # status in jats -> plone transitions to convert the initial plone status (draft) to the desired status
+PLONE_VEROEFFENTLICHT_TRANSITION: str = os.environ.get("PLONE_VEROEFFENTLICHT_TRANSITION") or "publish_internally"
 WORKFLOW_MAPPING: dict[str, list[str]] = {
     "intern veröffentlicht": ["publish_internally"],
-    "veröffentlicht": ["publish_internally"],  # yes, also internally published
+    "veröffentlicht": [PLONE_VEROEFFENTLICHT_TRANSITION],  # yes, also internally published by default
     "Entwurf": [],
     "privat": ["make_private"],
 }
