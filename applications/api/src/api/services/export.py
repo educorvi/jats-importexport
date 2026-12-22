@@ -103,7 +103,7 @@ async def _replace_related_articles_webcode_with_url(doc: JATSDocument, adapter:
         related_articles_url = {}
         for webcode, title in related_articles_webcode.items():
             try:
-                url = adapter.get_url_from_path(await asyncio.to_thread(adapter.get_path_from_webcode, webcode))
+                url = adapter.get_public_url_from_path(await asyncio.to_thread(adapter.get_path_from_webcode, webcode))
                 related_articles_url[url] = title
             except Exception as e:
                 logger.warning(f"Failed to get URL for related article with webcode {webcode}, error: {e}")
@@ -115,7 +115,7 @@ async def _replace_related_articles_webcode_with_url(doc: JATSDocument, adapter:
         related_articles_translations_url = {}
         for webcode, title_lang in related_articles_translations_webcode.items():
             try:
-                url = adapter.get_url_from_path(await asyncio.to_thread(adapter.get_path_from_webcode, webcode))
+                url = adapter.get_public_url_from_path(await asyncio.to_thread(adapter.get_path_from_webcode, webcode))
                 related_articles_translations_url[url] = title_lang
             except Exception as e:
                 logger.warning(f"Failed to get URL for related article translation with webcode {webcode}, error: {e}")

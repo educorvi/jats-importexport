@@ -31,6 +31,7 @@ from ..errors import DuplicateException, InternalError, PathNotFoundExpection
 from ..interface import EDIT_PI
 from ..interface import GetJATSDocumentOptions as BaseGetJATSDocumentOptions
 from .utils import (
+    get_external_url,
     get_path_from_plone_object,
     get_path_from_url,
     get_url_from_path,
@@ -87,11 +88,7 @@ class PloneDownloadService:
         self.base_url = base_url
         self.httpx_client = httpx_client
 
-        external_url = os.environ.get("PLONE_EXTERNAL_URL")
-        if external_url is None:
-            logger.debug("PLONE_EXTERNAL_URL environment variable is not set, defaulting to PLONE_BASE_URL")
-            external_url = base_url
-        self.external_url = external_url.rstrip("/")
+        self.external_url = get_external_url(base_url)
 
         ieh_base_url = os.environ.get("IEH_BASE_URL")
         if ieh_base_url is None:
@@ -621,7 +618,7 @@ class PloneDownloadService:
         return path
 
     def __get_href_from_article_id(self, article_id: str, language: str) -> str | None:
-        """Look up the URL of the article whose article_id matches, or None if not found."""
+        """Look up the public URL of the article whose article_id matches, or None if not found."""
         url = f"{self.base_url}/@querystring-search"
         query = [
             {"i": "portal_type", "o": "plone.app.querystring.operation.selection.any", "v": ["Article"]},
@@ -637,14 +634,19 @@ class PloneDownloadService:
 
         if not search_results:
             return None
-        if len(search_results) == 1:
-            return search_results[0].get("@id")
 
-        matching_language = next((item.get("@id") for item in search_results if item.get("xml_lang") == language), None)
-        if matching_language:
-            return matching_language
-        german_match = next((item.get("@id") for item in search_results if item.get("xml_lang") == "de"), None)
-        if german_match:
-            return german_match
+        article_url: str = search_results[0].get("@id")
+        # select preferred language or german as fallback
+        if len(search_results) > 1:
+            for preferred_language in (language, "de"):
+                match_url = next(
+                    (item.get("@id") for item in search_results if item.get("xml_lang") == preferred_language), None
+                )
+                if match_url:
+                    article_url = match_url
+                    break
 
-        return search_results[0].get("@id")
+        if not article_url:
+            return None
+        article_path = get_path_from_url(self.base_url, article_url)
+        return get_url_from_path(self.external_url, article_path)

@@ -22,7 +22,7 @@ Reads and writes JATS documents to a [Plone CMS](https://plone.org/) instance vi
 
 | Variable | Description |
 |---|---|
-| `PLONE_EXTERNAL_URL` | External URL of the Plone instance (e.g. `http://localhost:8080/Plone`). Defaults to `PLONE_BASE_URL` if unset. |
+| `PLONE_EXTERNAL_URL` | Public URL of the Plone instance (e.g. `https://example.org/Plone`), used for links in exported documents (related articles, webcode URLs in PDFs). Defaults to `PLONE_BASE_URL` if unset. |
 | `PLONE_VEROEFFENTLICHT_TRANSITION` | Workflow transition applied when a JATS article has status `veröffentlicht`. Defaults to `publish`. |
 
 ```python
