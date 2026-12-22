@@ -31,6 +31,7 @@ from ..errors import DuplicateException, InternalError, PathNotFoundExpection
 from ..interface import EDIT_PI
 from ..interface import GetJATSDocumentOptions as BaseGetJATSDocumentOptions
 from .utils import (
+    get_external_url,
     get_path_from_plone_object,
     get_path_from_url,
     get_url_from_path,
@@ -87,11 +88,7 @@ class PloneDownloadService:
         self.base_url = base_url
         self.httpx_client = httpx_client
 
-        external_url = os.environ.get("PLONE_EXTERNAL_URL")
-        if external_url is None:
-            logger.debug("PLONE_EXTERNAL_URL environment variable is not set, defaulting to PLONE_BASE_URL")
-            external_url = base_url
-        self.external_url = external_url.rstrip("/")
+        self.external_url = get_external_url(base_url)
 
         ieh_base_url = os.environ.get("IEH_BASE_URL")
         if ieh_base_url is None:
