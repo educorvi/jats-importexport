@@ -58,6 +58,35 @@
                     </xsl:if>
                 </p>
             </xsl:if>
+            <!-- DGUV Hint -->
+            <xsl:variable name="has-dguv-hint-title" select="normalize-space(string($front-node/article-meta/custom-meta-group/custom-meta[meta-name='dguv-hint-title']/meta-value)) != ''" />
+            <xsl:variable name="has-dguv-hint-text" select="normalize-space(string($front-node/article-meta/custom-meta-group/custom-meta[meta-name='dguv-hint-text']/meta-value)) != ''" />
+            <xsl:variable name="has-dguv-hint" select="$has-dguv-hint-title or $has-dguv-hint-text" />
+            <xsl:variable name="dguv-hint-level" select="normalize-space(string($front-node/article-meta/custom-meta-group/custom-meta[meta-name='dguv-hint-level']/meta-value))" />
+            <xsl:if test="$has-dguv-hint">
+                <div class="dguv-hint">
+                    <xsl:attribute name="data-hint-level">
+                        <xsl:choose>
+                            <xsl:when test="$dguv-hint-level != ''">
+                                <xsl:value-of select="$dguv-hint-level"/>
+                            </xsl:when>
+                            <xsl:otherwise>
+                                <xsl:text>info</xsl:text>
+                            </xsl:otherwise>
+                        </xsl:choose>
+                    </xsl:attribute>
+                    <xsl:if test="$has-dguv-hint-title">
+                        <h2 class="dguv-hint-title">
+                            <xsl:value-of select="$front-node/article-meta/custom-meta-group/custom-meta[meta-name='dguv-hint-title']/meta-value"/>
+                        </h2>
+                    </xsl:if>
+                    <xsl:if test="$has-dguv-hint-text">
+                        <p class="dguv-hint-text">
+                            <xsl:value-of select="$front-node/article-meta/custom-meta-group/custom-meta[meta-name='dguv-hint-text']/meta-value"/>
+                        </p>
+                    </xsl:if>
+                </div>
+            </xsl:if>
         </div>
     </xsl:template>
 

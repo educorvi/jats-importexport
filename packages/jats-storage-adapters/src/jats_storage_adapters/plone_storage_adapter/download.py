@@ -25,11 +25,13 @@ from jats_classes import (
 )
 from jats_classes.section import Glossary, RefList
 from lxml import etree
+from shared.XMLParser import create_xml_parser
 
 from ..errors import DuplicateException, InternalError, PathNotFoundExpection
 from ..interface import EDIT_PI
 from ..interface import GetJATSDocumentOptions as BaseGetJATSDocumentOptions
 from .utils import (
+    get_external_url,
     get_path_from_plone_object,
     get_path_from_url,
     get_url_from_path,
@@ -52,7 +54,7 @@ EDIT_PI_PLONE = EDIT_PI.format(url="{url}/edit")
 # review state mapping from vur workflow
 # status in plone with vur workflow -> status in jats
 REVIEW_STATE_MAPPING: dict[str, str] = {
-    "internally_published": "veröffentlicht",  # yes, also published
+    "internally_published": "intern veröffentlicht",
     "published": "veröffentlicht",
     "private": "privat",
     "draft": "Entwurf",
@@ -60,6 +62,7 @@ REVIEW_STATE_MAPPING: dict[str, str] = {
 DEFAULT_REVIEW_STATE: str = "draft"
 
 _XLINK_NS = "http://www.w3.org/1999/xlink"
+_MML_NS = "http://www.w3.org/1998/Math/MathML"
 _XLINK_HREF = f"{{{_XLINK_NS}}}href"
 _XLINK_TITLE = f"{{{_XLINK_NS}}}title"
 _XLINK_SHOW = f"{{{_XLINK_NS}}}show"
@@ -85,11 +88,7 @@ class PloneDownloadService:
         self.base_url = base_url
         self.httpx_client = httpx_client
 
-        external_url = os.environ.get("PLONE_EXTERNAL_URL")
-        if external_url is None:
-            logger.warning("PLONE_EXTERNAL_URL environment variable is not set, defaulting to PLONE_BASE_URL")
-            external_url = base_url
-        self.external_url = external_url.rstrip("/")
+        self.external_url = get_external_url(base_url)
 
         ieh_base_url = os.environ.get("IEH_BASE_URL")
         if ieh_base_url is None:
@@ -116,18 +115,29 @@ class PloneDownloadService:
             raise InternalError(f"Could not determine content-type for media file {filename} at {path}")
         return response.content, content_type
 
-    def fetch_article(self, url: str, options: PloneGetJATSDocumentOptions | None = None) -> Article:
+    def fetch_article(
+        self, url: str, options: PloneGetJATSDocumentOptions | None = None
+    ) -> tuple[Article, dict[str, Any]]:
         """Fetch and build an Article node with Front, Body, and Back from Plone."""
         data = self.__get_json(url, options)
         options = self.__try_prefetch_descendents(url, options)
         article = self.__fetch_article(data, options)
-        article.replace_media_links(self.__get_replace_media_links_callback(url))
-        self.__find_and_replace_link_candidates(article, article.front)
-        return article
+        has_copyright_restricted_images = [False]
+        article.replace_media_links(
+            self.__get_replace_media_links_callback(
+                url, has_copyright_restricted_images, (options or {}).get("replace_copyright_restricted_images")
+            ),
+            cache=False,
+        )
+        self.__find_and_replace_link_candidates(article, article.front, (options or {}).get("link_replacements"))
+        return article, {
+            "has_copyright_restricted_images": has_copyright_restricted_images[0],
+            "has_dguv_hint": article.front.has_dguv_hint,
+        }
 
     def fetch_article_part(
         self, article_url: str, part_url: str, options: PloneGetJATSDocumentOptions | None = None
-    ) -> tuple[JATSClassInterface, Front]:
+    ) -> tuple[JATSClassInterface, Front, dict[str, Any]]:
         """Fetch a part of an article and the front (metadata) from Plone."""
         data = self.__get_json(part_url, options)
         front = self.__fetch_front(self.__get_json(article_url, options))
@@ -153,10 +163,23 @@ class PloneDownloadService:
             case _:
                 raise ValueError(f"Unsupported type for partial export: {pt}")
 
-        part.replace_media_links(self.__get_replace_media_links_callback(article_url))
-        self.__find_and_replace_link_candidates(part, front)
+        has_copyright_restricted_images = [False]
+        part.replace_media_links(
+            self.__get_replace_media_links_callback(
+                article_url, has_copyright_restricted_images, (options or {}).get("replace_copyright_restricted_images")
+            ),
+            cache=False,
+        )
+        self.__find_and_replace_link_candidates(part, front, (options or {}).get("link_replacements"))
 
-        return part, front
+        return (
+            part,
+            front,
+            {
+                "has_copyright_restricted_images": has_copyright_restricted_images[0],
+                "has_dguv_hint": front.has_dguv_hint,
+            },
+        )
 
     def get_structure_tree(self, url: str, max_level: int | None = None) -> list[dict]:
         """Retrieve the structure tree for a JATS document from Plone."""
@@ -402,13 +425,22 @@ class PloneDownloadService:
             return False
         return normalized_match == normalized_article_id
 
-    def __get_replace_media_links_callback(self, article_url: str) -> Callable[[str, tuple[bytes, str] | None], str]:
+    def __get_replace_media_links_callback(
+        self,
+        article_url: str,
+        has_copyright_restricted_images: list[bool],
+        replace_copyright_restricted_images: bool | None = False,
+    ) -> Callable[[etree.Element, str, tuple[bytes, str] | None], str]:
         """Return a callback function that replaces media links for a given URL."""
 
         article_path = get_path_from_url(self.base_url, article_url)
         ARTICLEMEDIA = "/articlemedia/"
 
-        def replace_media_link(url: str, _: tuple[bytes, str] | None = None) -> str:
+        def replace_media_link(element: etree.Element, url: str, _: tuple[bytes, str] | None = None) -> str:
+            if element.get("content-type") == "copyright-restricted":
+                has_copyright_restricted_images[0] = True
+                if replace_copyright_restricted_images:
+                    return f"{self.ieh_base_url}/media/copyright-restricted"
             if url.startswith(self.base_url):
                 if ARTICLEMEDIA not in url:
                     return url
@@ -424,23 +456,38 @@ class PloneDownloadService:
 
         return replace_media_link
 
-    def __find_and_replace_links_in_section(self, article_id: str | None, language: str, section: GenericSection):
+    def __find_and_replace_links_in_section(
+        self,
+        article_id: str | None,
+        language: str,
+        section: GenericSection,
+        link_replacements: dict[str, str] | None = None,
+    ):
         """Wrap mentions of other DGUV articles in the section content with <ext-link> tags.
 
         Matches are only replaced if:
             - The match does not reference the article itself.
             - The match is allowed as a direct child of the owning element per the JATS schema.
-            - The match corresponds to an existing article in Plone.
+            - The match has an href in ``link_replacements`` or corresponds to an existing article in Plone.
         """
         for subsection in section.sections:
-            self.__find_and_replace_links_in_section(article_id, language, subsection)
+            self.__find_and_replace_links_in_section(article_id, language, subsection, link_replacements)
 
         if not section.content_raw:
             return
 
+        namespace_declarations = ""
+        if "mml:" in section.content_raw and "xmlns:mml" not in section.content_raw:
+            namespace_declarations += f' xmlns:mml="{_MML_NS}"'
+        if "xlink:" in section.content_raw and "xmlns:xlink" not in section.content_raw:
+            namespace_declarations += f' xmlns:xlink="{_XLINK_NS}"'
+
         try:
-            parser = etree.XMLParser(recover=True, resolve_entities=False)
-            root = etree.fromstring(f"<root>{section.content_raw}</root>", parser=parser)
+            parser = create_xml_parser()
+            root = etree.fromstring(
+                f"<root{namespace_declarations}>{section.content_raw}</root>",
+                parser=parser,
+            )
         except etree.XMLSyntaxError as exc:
             logger.warning(f"Could not parse section content for link candidates: {exc}")
             return
@@ -463,7 +510,9 @@ class PloneDownloadService:
                     normalized_match = self.__normalize_identifier(match.group(0))
                     if self.__is_self_match(article_id, normalized_match):
                         continue
-                    href = self.__get_href_from_article_id(normalized_match, language)
+                    href = (link_replacements or {}).get(match.group(0))
+                    if href is None:
+                        href = self.__get_href_from_article_id(normalized_match, language)
                     if href is None:
                         continue
                     matches.append((match, href))
@@ -500,33 +549,44 @@ class PloneDownloadService:
             else:
                 ref_child.tail = text
 
-        rendered = etree.tostring(root, encoding="unicode")
-        # Strip the wrapping <root ...> ... </root> that was only added for parsing.
-        section.content_raw = re.sub(r"^<root\b[^>]*>|</root>$", "", rendered)
+        section.content_raw = (root.text or "") + "".join(
+            etree.tostring(child, encoding="unicode", with_tail=True) for child in root
+        )
 
-    def __find_and_replace_link_candidates(self, part: Article | Body | Back | GenericSection, front: Front):
+    def __find_and_replace_link_candidates(
+        self,
+        part: Article | Body | Back | GenericSection,
+        front: Front,
+        link_replacements: dict[str, str] | None = None,
+    ):
         article_id = front.article_id
         language = front.xml_lang
         if isinstance(part, Article):
             for section in part.body.sections:
-                self.__find_and_replace_links_in_section(article_id, language, section)
+                self.__find_and_replace_links_in_section(article_id, language, section, link_replacements)
             if part.back is not None:
                 for section in part.back.sections:
-                    self.__find_and_replace_links_in_section(article_id, language, section)
+                    self.__find_and_replace_links_in_section(article_id, language, section, link_replacements)
         elif isinstance(part, Body):
             for section in part.sections:
-                self.__find_and_replace_links_in_section(article_id, language, section)
+                self.__find_and_replace_links_in_section(article_id, language, section, link_replacements)
         elif isinstance(part, Back):
             for section in part.sections:
-                self.__find_and_replace_links_in_section(article_id, language, section)
+                self.__find_and_replace_links_in_section(article_id, language, section, link_replacements)
         else:
             for section in part.sections:
-                self.__find_and_replace_links_in_section(article_id, language, section)
+                self.__find_and_replace_links_in_section(article_id, language, section, link_replacements)
 
     def get_metadata(self, url: str, resolve_related_items: bool = True) -> Front:
         article = self.__get_json(url, None)
         front = self.__fetch_front(article, resolve_related_items=resolve_related_items)
         return front
+
+    def get_state(self, url: str) -> str | None:
+        review_state = self.__get_json(url, None).get("review_state")
+        if review_state is None:
+            return None
+        return REVIEW_STATE_MAPPING.get(review_state)
 
     def get_related_articles(self, path: str) -> tuple[list[str], list[str]]:
         path_set_related: set[str] = set()
@@ -571,7 +631,7 @@ class PloneDownloadService:
         return path
 
     def __get_href_from_article_id(self, article_id: str, language: str) -> str | None:
-        """Look up the URL of the article whose article_id matches, or None if not found."""
+        """Look up the public URL of the article whose article_id matches, or None if not found."""
         url = f"{self.base_url}/@querystring-search"
         query = [
             {"i": "portal_type", "o": "plone.app.querystring.operation.selection.any", "v": ["Article"]},
@@ -587,14 +647,19 @@ class PloneDownloadService:
 
         if not search_results:
             return None
-        if len(search_results) == 1:
-            return search_results[0].get("@id")
 
-        matching_language = next((item.get("@id") for item in search_results if item.get("xml_lang") == language), None)
-        if matching_language:
-            return matching_language
-        german_match = next((item.get("@id") for item in search_results if item.get("xml_lang") == "de"), None)
-        if german_match:
-            return german_match
+        article_url: str = search_results[0].get("@id")
+        # select preferred language or german as fallback
+        if len(search_results) > 1:
+            for preferred_language in (language, "de"):
+                match_url = next(
+                    (item.get("@id") for item in search_results if item.get("xml_lang") == preferred_language), None
+                )
+                if match_url:
+                    article_url = match_url
+                    break
 
-        return search_results[0].get("@id")
+        if not article_url:
+            return None
+        article_path = get_path_from_url(self.base_url, article_url)
+        return get_url_from_path(self.external_url, article_path)

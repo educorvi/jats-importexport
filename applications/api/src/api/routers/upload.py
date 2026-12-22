@@ -4,7 +4,7 @@ from typing import Any, cast
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
-from api.services.keyval_implementations import EXPORT_CACHE
+from api.services.cache import EXPORT_CACHE
 
 from ..models import (
     HTTP400BadRequest,

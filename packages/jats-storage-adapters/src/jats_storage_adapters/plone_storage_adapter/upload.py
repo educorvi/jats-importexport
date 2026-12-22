@@ -7,6 +7,7 @@ import base64
 import json
 import logging
 import mimetypes
+import os
 import re
 
 import httpx
@@ -30,9 +31,10 @@ logger = logging.getLogger(__name__)
 
 # vur workflow mapping
 # status in jats -> plone transitions to convert the initial plone status (draft) to the desired status
+PLONE_VEROEFFENTLICHT_TRANSITION: str = os.environ.get("PLONE_VEROEFFENTLICHT_TRANSITION") or "publish"
 WORKFLOW_MAPPING: dict[str, list[str]] = {
     "intern veröffentlicht": ["publish_internally"],
-    "veröffentlicht": ["publish_internally"],  # yes, also internally published
+    "veröffentlicht": [PLONE_VEROEFFENTLICHT_TRANSITION],
     "Entwurf": [],
     "privat": ["make_private"],
 }
@@ -140,7 +142,8 @@ class PloneUploadService:
         if create_media_container:
             media_container_path = get_path_from_url(self.base_url, self.__create_article_media_container(result_url))
 
-        self.__change_workflow_status(result_url, front.veroeffentlichungsstatus)
+        # dont change workflow status for empty articles here, but when the content is added later
+        # self.__change_workflow_status(result_url, front.veroeffentlichungsstatus)
         return (get_path_from_url(self.base_url, result_url), media_container_path)
 
     def create_article_content(self, article: Article, container: str) -> str:

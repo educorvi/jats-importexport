@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import cast, override
 
 from lxml import etree
+from shared.XMLParser import create_xml_parser
 
 from jats_classes.common import clean_string, clean_string_and_repair, try_repair_mojibake, try_repair_mojibake_element
 from jats_classes.JATSClassInterface import JATSClassInterface
@@ -19,6 +20,7 @@ from jats_classes.JATSClassInterface import JATSClassInterface
 logger = logging.getLogger(__name__)
 
 XLINK_NAMESPACE = "http://www.w3.org/1999/xlink"
+MML_NAMESPACE = "http://www.w3.org/1998/Math/MathML"
 XLINK_HREF_ATTRIBUTE = f"{{{XLINK_NAMESPACE}}}href"
 XLINK_HREF_LITERAL = "xlink:href"
 ASSET_ELEMENT_TAGS = frozenset({"graphic", "inline-graphic", "media"})
@@ -191,17 +193,21 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
     @override
     def replace_media_links(
         self,
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
-    ) -> dict[str, tuple[str, tuple[bytes, str] | None]]:
-        replaced_links = {}
+        cache=True,
+    ) -> dict[str, tuple[str, tuple[bytes, str] | None]] | None:
+        if cache:
+            replaced_links = {}
+        else:
+            replaced_links = None
         self._replace_media_links(replaced_links, media_link_conversion, media_downloader)
         return replaced_links
 
     def _replace_media_links(
         self,
-        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]],
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]] | None,
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
     ) -> None:
         self._replace_media_links_in_content(replaced_links, media_link_conversion, media_downloader)
@@ -211,8 +217,8 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
 
     def _replace_media_links_in_label_title_raw(
         self,
-        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]],
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]] | None,
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
     ) -> None:
         updated_label_title_raw = self._replace_media_links_in_raw_xml(
@@ -223,8 +229,8 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
 
     def _replace_media_links_in_content(
         self,
-        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]],
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]] | None,
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
     ) -> None:
         if not self.content_raw:
@@ -239,8 +245,8 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
     def _replace_media_links_in_raw_xml(
         self,
         raw_xml: str,
-        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]],
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        replaced_links: dict[str, tuple[str, tuple[bytes, str] | None]] | None,
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None,
         location: str,
     ) -> str | None:
@@ -250,10 +256,16 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
         Only elements of ``ASSET_ELEMENT_TAGS`` are considered, so hrefs of link elements
         (``ext-link``, ``uri``, ``related-article``, ...) are not mistaken for assets.
         """
+        namespace_declarations = ""
+        if "mml:" in raw_xml and "xmlns:mml" not in raw_xml:
+            namespace_declarations += f' xmlns:mml="{MML_NAMESPACE}"'
+        if "xlink:" in raw_xml and "xmlns:xlink" not in raw_xml:
+            namespace_declarations += f' xmlns:xlink="{XLINK_NAMESPACE}"'
+
         try:
             root = etree.fromstring(
-                f"<root>{raw_xml}</root>",
-                parser=etree.XMLParser(recover=True, resolve_entities=False),
+                f"<root{namespace_declarations}>{raw_xml}</root>",
+                parser=create_xml_parser(),
             )
         except etree.XMLSyntaxError as e:
             logger.warning(f"Could not parse {location} XML to replace media links: {e}")
@@ -270,7 +282,7 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
                 if not href_value or not isinstance(href_value, str) or href_value.startswith("#"):
                     continue
 
-                if href_value in replaced_links:
+                if replaced_links is not None and href_value in replaced_links:
                     new_href, _ = replaced_links[href_value]
                 else:
                     if media_downloader:
@@ -281,8 +293,9 @@ class GenericSection(JATSClassInterface, metaclass=abc.ABCMeta):
                             media_content = None
                     else:
                         media_content = None
-                    new_href = media_link_conversion(href_value, media_content)
-                    replaced_links[href_value] = (new_href, media_content)
+                    new_href = media_link_conversion(element, href_value, media_content)
+                    if replaced_links is not None:
+                        replaced_links[href_value] = (new_href, media_content)
 
                 element.set(attr, new_href)
 

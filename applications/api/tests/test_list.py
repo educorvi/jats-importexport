@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+from api.auth import APIKeyLevel
 from api.config import APIConfig
 from api.main import app
 from api.routers.list import list_articles
@@ -23,9 +24,9 @@ async def test_list_articles_returns_requested_batch(mocker):
         }
     )
     modified_since = datetime(2026, 1, 1, tzinfo=UTC)
-    response = await list_articles(request, ["law", "tax"], None, None, None, modified_since=modified_since, batch_start=2, batch_size=3)
+    response = await list_articles(request, APIKeyLevel.API_KEY, ["law", "tax"], None, None, None, modified_since=modified_since, batch_start=2, batch_size=3)
 
-    list_articles_mock.assert_awaited_once_with(["law", "tax"], None, None, None, modified_since, False, 2, 3)
+    list_articles_mock.assert_awaited_once_with(APIKeyLevel.API_KEY, ["law", "tax"], None, None, None, modified_since, False, 2, 3)
     assert response.articles == ["/articles/2", "/articles/3", "/articles/4"]
     assert response.count == 7
     assert response.batching.model_dump() == {

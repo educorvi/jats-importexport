@@ -2,23 +2,38 @@
 
 import base64
 import datetime
-import logging
 import pathlib
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 from xml.etree import ElementTree
 
 from bs4 import BeautifulSoup
 from jats_classes import Front, JATSClassInterface, JATSDocument
 from jinja2 import Template
-from weasyprint import HTML
+from weasyprint import HTML, URLFetcher
 from ziamath import Math
 
 from jats_exporters import HtmlExporter
 
-logger = logging.getLogger(__name__)
-
 ImageDownloader = Callable[[str], tuple[bytes, str]]
+
+
+class SafeUrlFetcher(URLFetcher):
+    def __init__(self, root: pathlib.Path):
+        super().__init__(allowed_protocols=("data", "file"))
+        self.root = root.resolve()
+
+    def fetch(self, url, headers=None):
+        parsed = urlsplit(url)
+        if parsed.scheme == "data":
+            return super().fetch(url, headers)
+        if parsed.scheme == "file" and not parsed.netloc:
+            path = pathlib.Path(url2pathname(parsed.path)).resolve()
+            if path.is_relative_to(self.root):
+                return super().fetch(path.as_uri(), headers)
+        raise ValueError(f"URL {url} is not allowed")
 
 
 class PdfExporter:
@@ -33,13 +48,19 @@ class PdfExporter:
         """Initialize the PDF exporter with an HTML exporter."""
         self.html_exporter = HtmlExporter()
 
-    def export(self, document: JATSDocument, pdf_variant: str = "pdf/ua-2") -> tuple[bytes, str]:
+    def export(
+        self, document: JATSDocument, pdf_variant: str = "pdf/ua-2", own_webcode_url: str | None = None
+    ) -> tuple[bytes, str]:
         """Export the JATSDocument to a PDF file using WeasyPrint.
         Returns:
             A tuple containing the PDF bytes and the suggested filename.
         """
         front = document.article.front
-        html = HTML(string=self._get_html(document, front), base_url=f"{self.ROOT.as_uri()}/")
+        html = HTML(
+            string=self._get_html(document, front, own_webcode_url=own_webcode_url),
+            base_url=f"{self.ROOT.as_uri()}/",
+            url_fetcher=SafeUrlFetcher(self.ROOT),
+        )
         pdf_bytes = html.write_pdf(pdf_variant=pdf_variant)
 
         title_escaped = "".join(c if c.isalnum() else "_" for c in front.title or "Dokument")
@@ -48,13 +69,22 @@ class PdfExporter:
         return pdf_bytes, filename
 
     def export_partial(
-        self, part: JATSClassInterface, front: Front, pdf_variant: str = "pdf/ua-2", extra_level: int = 0
+        self,
+        part: JATSClassInterface,
+        front: Front,
+        pdf_variant: str = "pdf/ua-2",
+        own_webcode_url: str | None = None,
+        extra_level: int = 0,
     ) -> tuple[bytes, str]:
         """Export a part of the JATSDocument to a PDF file using WeasyPrint.
         Returns:
             A tuple containing the PDF bytes and the suggested filename.
         """
-        html = HTML(string=self._get_html(part, front, extra_level), base_url=f"{self.ROOT.as_uri()}/")
+        html = HTML(
+            string=self._get_html(part, front, extra_level, own_webcode_url=own_webcode_url),
+            base_url=f"{self.ROOT.as_uri()}/",
+            url_fetcher=SafeUrlFetcher(self.ROOT),
+        )
         pdf_bytes = html.write_pdf(pdf_variant=pdf_variant)
 
         title_escaped = "".join(c if c.isalnum() else "_" for c in front.title or "Dokument")
@@ -62,9 +92,11 @@ class PdfExporter:
 
         return pdf_bytes, filename
 
-    def _get_html(self, part: JATSClassInterface, front: Front, extra_level: int = 0) -> str:
+    def _get_html(
+        self, part: JATSClassInterface, front: Front, extra_level: int = 0, own_webcode_url: str | None = None
+    ) -> str:
         """Load and render the HTML for PDF generation."""
-        context = self._get_template_context(part, front, extra_level)
+        context = self._get_template_context(part, front, extra_level, own_webcode_url=own_webcode_url)
         with open(self.TEMPLATE, encoding="utf-8") as template_file:
             template: Template = Template(template_file.read())
             return self._render_mathml(template.render(**context))
@@ -97,18 +129,24 @@ class PdfExporter:
             formula.replace_with(image)
         return str(soup)
 
-    def _get_template_context(self, part: JATSClassInterface, front: Front, extra_level: int = 0) -> dict[str, Any]:
+    def _get_template_context(
+        self, part: JATSClassInterface, front: Front, extra_level: int = 0, own_webcode_url: str | None = None
+    ) -> dict[str, Any]:
         """Prepare the context for rendering the PDF template."""
         article_meta = front.to_dict()
         pdf_meta = {}
 
         if isinstance(part, JATSDocument):
-            html_toc, _, _, html_content = self.html_exporter.export_parts(part)
+            html_toc, html_header, _, html_content = self.html_exporter.export_parts(part)
+            soup = BeautifulSoup(html_header, "html.parser")
+            dguv_hint_tag = soup.select_one(".dguv-hint")
+            html_dguv_hint = str(dguv_hint_tag) if dguv_hint_tag else None
             pdf_meta["is_partial"] = False
         else:
             html_content = self.html_exporter.export_partial(part, extra_level)
             html_content = f'<div class="article-content"><div class="article-body">{html_content}</div></div>'
             html_toc = None
+            html_dguv_hint = None
             pdf_meta["is_partial"] = True
 
         pdf_meta["head_generator"] = "DGUV Vorschriften- und Regelwerk PDF"
@@ -136,6 +174,7 @@ class PdfExporter:
         pdf_meta["generated_at"] = f"PDF erzeugt am {self._to_german_date(datetime.datetime.now())}"
         pdf_meta["fachbereich"] = f"Fachbereich {front.fachbereich}" if front.fachbereich else None
         pdf_meta["sachgebiet"] = f"Sachgebiet {front.sachgebiet}" if front.sachgebiet else None
+        pdf_meta["own_webcode_url"] = own_webcode_url
         if front.article_id:
             if pdf_meta["is_partial"]:
                 pdf_meta["footer_article_id"] = f"Auszug aus {front.article_id}"
@@ -154,6 +193,7 @@ class PdfExporter:
             "article_meta": article_meta,
             "pdf_meta": pdf_meta,
             "html_toc": html_toc,
+            "html_dguv_hint": html_dguv_hint,
             "html_content": html_content,
         }
 

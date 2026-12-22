@@ -1,15 +1,16 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from fastapi.responses import JSONResponse
 
+from api.auth import APIKeyLevel, Permission
 from api.models import AsyncExportAccepted, HtmlDocumentResponse
-from api.services.common import resolve_path
+from api.services.cache.CacheInterface import ExportState, ExportType
+from api.services.common import resolve_export_path
 from api.services.export_async.export_async import (
     async_export_status,
     html_export_async,
     pdf_export_async,
     zip_export_async,
 )
-from api.services.keyval_implementations import ExportState, ExportType
 
 router = APIRouter(prefix="/export/async", tags=["Export Async"])
 
@@ -24,8 +25,12 @@ router = APIRouter(prefix="/export/async", tags=["Export Async"])
         404: {"description": "No export was started yet"},
     },
 )
-async def export_status(export_type: ExportType, path: str = Depends(resolve_path)):
-    state = await async_export_status(path, export_type)
+async def export_status(
+    export_type: ExportType,
+    path: str = Depends(resolve_export_path),
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    state = await async_export_status(path, api_key_level, export_type)
     if state is None:
         return JSONResponse(
             status_code=404,
@@ -54,9 +59,12 @@ async def export_status(export_type: ExportType, path: str = Depends(resolve_pat
     responses={202: {"model": AsyncExportAccepted, "description": "In Progress"}},
 )
 async def export_html(
-    background_tasks: BackgroundTasks, path: str = Depends(resolve_path), include_edit_links: bool = False
+    background_tasks: BackgroundTasks,
+    path: str = Depends(resolve_export_path),
+    include_edit_links: bool = False,
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
 ):
-    result = await html_export_async(path, background_tasks, include_edit_links)
+    result = await html_export_async(path, api_key_level, background_tasks, include_edit_links)
     if result:
         return result
     return JSONResponse(
@@ -77,8 +85,12 @@ async def export_html(
         202: {"model": AsyncExportAccepted, "description": "In Progress"},
     },
 )
-async def export_pdf(background_tasks: BackgroundTasks, path: str = Depends(resolve_path)):
-    result = await pdf_export_async(path, background_tasks)
+async def export_pdf(
+    background_tasks: BackgroundTasks,
+    path: str = Depends(resolve_export_path),
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    result = await pdf_export_async(path, api_key_level, background_tasks)
     if result is not None:
         content, filename = result
         return Response(
@@ -104,8 +116,12 @@ async def export_pdf(background_tasks: BackgroundTasks, path: str = Depends(reso
         202: {"model": AsyncExportAccepted, "description": "In Progress"},
     },
 )
-async def export_zip(background_tasks: BackgroundTasks, path: str = Depends(resolve_path)):
-    result = await zip_export_async(path, background_tasks)
+async def export_zip(
+    background_tasks: BackgroundTasks,
+    path: str = Depends(resolve_export_path),
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    result = await zip_export_async(path, api_key_level, background_tasks)
     if result is not None:
         content, filename = result
         return Response(

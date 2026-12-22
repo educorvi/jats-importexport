@@ -1,15 +1,21 @@
+import asyncio
 import base64
 import io
 import zipfile
 from datetime import datetime
+from typing import Any
 from unittest.mock import AsyncMock
 
 from jats_storage_adapters.errors import InternalError, PathNotFoundExpection
 
 from jats_storage_adapters.interface import GetJATSDocumentOptions, StorageAdapter
 import pytest
+from api.auth import APIKeyLevel
 from api.config import APIConfig
 from api.main import app
+from api.services.common import ensure_export_allowed
+from api.services.export import PDF_EXPORTER, _replace_related_articles_webcode_with_url
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from jats_classes import Front, JATSClassInterface, JATSDocument
 
@@ -20,7 +26,7 @@ client = TestClient(app)
 # ----------------------------------------------------
 
 VALID_JATS_XML = """<?xml version="1.0" encoding="UTF-8"?>
-<article>
+<article xml:lang="en">
     <front>
         <journal-meta>
             <journal-id/>
@@ -29,7 +35,12 @@ VALID_JATS_XML = """<?xml version="1.0" encoding="UTF-8"?>
         <article-meta>
             <title-group>
                 <article-title>API Test Article</article-title>
+                <subtitle>API Test Subtitle</subtitle>
             </title-group>
+            <pub-date>
+                <year/>
+            </pub-date>
+            <abstract/>
         </article-meta>
     </front>
     <body>
@@ -43,7 +54,7 @@ VALID_JATS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 XML_WITH_IMAGE = """<?xml version="1.0" encoding="UTF-8"?>
-<article xmlns:xlink="http://www.w3.org/1999/xlink">
+<article xmlns:xlink="http://www.w3.org/1999/xlink" xml:lang="en">
     <front>
         <journal-meta>
             <journal-id/>
@@ -52,7 +63,12 @@ XML_WITH_IMAGE = """<?xml version="1.0" encoding="UTF-8"?>
         <article-meta>
             <title-group>
                 <article-title>Image Reference Article</article-title>
+                <subtitle>Image Reference Subtitle</subtitle>
             </title-group>
+            <pub-date>
+                <year/>
+            </pub-date>
+            <abstract/>
         </article-meta>
     </front>
     <body>
@@ -120,17 +136,23 @@ class MockStorageAdapter(StorageAdapter):
         title = document.article.front.title or "article"
         return f"/jats-file/{title.lower().replace(' ', '-')}"
 
-    def get_jats_document(self, path: str, options: GetJATSDocumentOptions | None = None) -> JATSDocument:
+    def get_jats_document(self, path: str, options: GetJATSDocumentOptions | None = None) -> tuple[JATSDocument, dict[str, Any]]:
         if path == "nonexistent":
             raise PathNotFoundExpection(path)
         # Return a valid JATSDocument
-        return JATSDocument.from_xml(VALID_JATS_XML, xsd_path=None)
+        return JATSDocument.from_xml(VALID_JATS_XML), {}
 
     def get_jats_document_part(self, path: str, sub_path: str, options: GetJATSDocumentOptions | None = None) -> tuple[JATSClassInterface, Front]:
         raise NotImplementedError("get_jats_document_part is not implemented in MockStorageAdapter")
 
+    def get_own_webcode_url(self, webcode: str | None) -> str | None:
+        return None
+
     def get_structure_tree(self, path: str, max_level: int | None = None) -> list[dict]:
         raise NotImplementedError("get_structure_tree is not implemented in MockStorageAdapter")
+
+    def get_state(self, path: str) -> str | None:
+        return "veröffentlicht"
 
     def get_related_articles(self, path: str) -> tuple[list[str], list[str]]:
         return [], []
@@ -203,6 +225,40 @@ def test_export_jats(mock_adapter):
     assert "API Test Article" in response.json()["jats"]
 
 
+@pytest.mark.parametrize(
+    "link_replacements",
+    [
+        {"DGUV Vorschrift 40": "javascript:alert(1)"},
+        {"DGUV Vorschrift 40": "data:text/html,hello"},
+        {"DGUV Vorschrift 40": "/relative/path"},
+        {"DGUV Vorschrift 40": "https://example.org/a b"},
+        {"DGUV Vorschrift 40": 'https://example.org/"onmouseover="x'},
+        {"DGUV Vorschrift 40": "https://example.org/<script>"},
+        {"DGUV Vorschrift 40": "https://example.org/" + "a" * 2100},
+        {"": "https://example.org/v40"},
+        {f"DGUV Vorschrift {i}": "https://example.org/v" for i in range(1001)},
+    ],
+)
+def test_export_with_link_replacements_rejects_unsafe_body(mock_adapter, link_replacements):
+    response = client.post("/export/jats?path=doc1", json={"link_replacements": link_replacements})
+    assert response.status_code == 422
+
+
+def test_export_with_link_replacements_forwards_mapping_and_bypasses_cache(mock_adapter, mocker):
+    mapping = {"DGUV Vorschrift 40": "https://example.org/v40"}
+    spy = mocker.spy(mock_adapter, "get_jats_document")
+
+    assert client.get("/export/jats?path=doc1").status_code == 200
+    response = client.post("/export/jats?path=doc1", json={"link_replacements": mapping})
+
+    assert response.status_code == 200
+    assert "API Test Article" in response.json()["jats"]
+    # The GET call fills the cache; the POST must still reach the adapter with the mapping.
+    assert spy.call_count == 2
+    options = spy.call_args.args[1] if len(spy.call_args.args) > 1 else spy.call_args.kwargs["options"]
+    assert options["link_replacements"] == mapping
+
+
 def test_export_html(mock_adapter):
     # Standard JSON accept
     response = client.get("/export/html?path=doc1")
@@ -244,10 +300,7 @@ def test_export_md(mock_adapter):
 @pytest.mark.parametrize("params", [{"path": "doc1"}, {"webcode": "123"}])
 def test_export_pdf_async_generates_then_returns_cached_download(mock_adapter, mocker, params):
     content = b"%PDF-1.7\n\x00\xff\x80"
-    exporter = mocker.patch(
-        "api.services.export_async.export_async.pdf_export",
-        return_value=(content, "article.pdf"),
-    )
+    exporter = mocker.patch.object(PDF_EXPORTER, "export", return_value=(content, "article.pdf"))
 
     response = client.get("/export/async/pdf", params=params)
     assert response.status_code == 202
@@ -258,7 +311,7 @@ def test_export_pdf_async_generates_then_returns_cached_download(mock_adapter, m
     assert response.content == content
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["content-disposition"] == 'attachment; filename="article.pdf"'
-    exporter.assert_awaited_once_with("doc1" if "path" in params else "/articles/123.xml")
+    exporter.assert_called_once()
 
 
 @pytest.mark.parametrize("params", [{}, {"path": "doc1", "webcode": "123"}])
@@ -497,6 +550,49 @@ def test_auth_accepts_correct_key(mocker, mock_adapter):
     assert response.status_code == 200
 
 
+@pytest.mark.parametrize("state, allowed", [("veröffentlicht", True), ("Entwurf", False)])
+async def test_external_key_export_restricted_by_state(mocker, state, allowed):
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["veröffentlicht"])
+    adapter = mocker.Mock()
+    adapter.get_state.return_value = state
+    mocker.patch("api.services.common.get_adapter_instance", return_value=adapter)
+
+    if allowed:
+        await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_EXTERNAL)
+    else:
+        with pytest.raises(HTTPException) as exc:
+            await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_EXTERNAL)
+        assert exc.value.status_code == 404
+
+
+async def test_external_key_export_missing_article_is_not_found(mocker):
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["veröffentlicht"])
+    adapter = mocker.Mock()
+    adapter.get_state.side_effect = PathNotFoundExpection("doc1")
+    mocker.patch("api.services.common.get_adapter_instance", return_value=adapter)
+
+    with pytest.raises(HTTPException) as exc:
+        await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_EXTERNAL)
+    assert exc.value.status_code == 404
+
+
+async def test_internal_key_bypasses_state_check(mocker):
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", ["veröffentlicht"])
+    adapter = mocker.Mock()
+    mocker.patch("api.services.common.get_adapter_instance", return_value=adapter)
+
+    await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_INTERNAL)
+    adapter.get_state.assert_not_called()
+
+
+async def test_external_key_with_empty_allow_list_is_not_found(mocker):
+    mocker.patch.object(APIConfig, "API_EXTERNAL_EXPORT_ALLOWED_STATUSES", [])
+
+    with pytest.raises(HTTPException) as exc:
+        await ensure_export_allowed("doc1", APIKeyLevel.MANAGER_EXTERNAL)
+    assert exc.value.status_code == 404
+
+
 def test_auth_upload_requires_key(mocker, mock_adapter):
     mocker.patch.object(APIConfig, "API_KEY", "secret")
     file_payload = {"xml_file": ("test.xml", VALID_JATS_XML, "application/xml")}
@@ -537,3 +633,27 @@ def test_link_related_articles_requires_auth(mocker, mock_adapter):
 
     response = client.post("/modify/link-related-articles", headers={"X-API-Key": "secret"})
     assert response.status_code == 200
+
+
+class _SplitUrlAdapter(MockStorageAdapter):
+    def get_url_from_path(self, path: str) -> str:
+        return f"http://traefik:8081/Plone/{path.lstrip('/')}"
+
+    def get_public_url_from_path(self, path: str) -> str:
+        return f"https://www.example.org/plone/{path.lstrip('/')}"
+
+    def get_path_from_webcode(self, webcode: str) -> str:
+        return f"/articles/{webcode}"
+
+
+def test_related_article_links_use_public_url():
+    document = JATSDocument.from_xml(VALID_JATS_XML)
+    document.article.front.related_articles_map = {"ABC": "Related"}
+    document.article.front.related_articles_translations_map = {"DEF": ("Übersetzung", "en")}
+
+    asyncio.run(_replace_related_articles_webcode_with_url(document, _SplitUrlAdapter()))
+
+    assert document.article.front.related_articles_map == {"https://www.example.org/plone/articles/ABC": "Related"}
+    assert document.article.front.related_articles_translations_map == {
+        "https://www.example.org/plone/articles/DEF": ("Übersetzung", "en")
+    }

@@ -30,9 +30,16 @@
     [
       "semantic-release-pypi",
       {
+        "envDir": false,
         "srcDir": "packages/api-client",
         "repoUrl": "https://pypi2.bg-kooperation.de/",
         "skipIfConflict": true
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "prepareCmd": "python3 -m pip install --upgrade 'twine>=7,<8' packaging && python3 -m twine check packages/api-client/dist/*"
       }
     ],
     [

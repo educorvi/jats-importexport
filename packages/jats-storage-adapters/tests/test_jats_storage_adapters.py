@@ -2,6 +2,7 @@ import os
 from datetime import UTC, datetime
 
 import httpx
+from lxml import etree
 from jats_classes import (
     AppendixGroup,
     Article,
@@ -118,6 +119,29 @@ def test_plone_storage_adapter_lists_only_requested_range(clean_env, mocker):
         "o": "plone.app.querystring.operation.date.largerThan",
         "v": "2026-01-01T00:00:00+00:00",
     }
+
+
+def test_plone_storage_adapter_restricts_by_jats_state(clean_env, mocker):
+    os.environ["PLONE_BASE_URL"] = "http://localhost:8080/Plone"
+    os.environ["PLONE_USERNAME"] = "admin"
+    os.environ["PLONE_PASSWORD"] = "secret"
+    adapter = PloneStorageAdapter()
+    mock_post = mocker.patch.object(
+        adapter.httpx_client,
+        "post",
+        return_value=make_response(json={"items": [], "items_total": 0}, method="POST"),
+    )
+
+    adapter.list_articles(restrict_statuses=["veröffentlicht", "Entwurf"])
+    assert mock_post.call_args.kwargs["json"]["query"][-1] == {
+        "i": "review_state",
+        "o": "plone.app.querystring.operation.selection.any",
+        "v": ["published", "draft"],
+    }
+
+    mock_post.reset_mock()
+    assert adapter.list_articles(restrict_statuses=["unbekannt"]) == ([], 0)
+    mock_post.assert_not_called()
 
 
 # ----------------------------------------------------
@@ -370,7 +394,7 @@ def test_plone_storage_adapter_get_jats_document_success(clean_env, mocker):
     mocker.patch.object(adapter.httpx_client, "get", side_effect=mock_get_side_effect)
 
     # Perform document retrieval
-    doc = adapter.get_jats_document("/my-doc")
+    doc, _fetch_meta = adapter.get_jats_document("/my-doc")
 
     # Assert correct domain models structure reconstruction
     assert isinstance(doc, JATSDocument)
@@ -675,3 +699,105 @@ def make_article_with_content(content_raw: str) -> Article:
         sections=[],
     )
     return Article(front=Front.empty(), body=Body(sections=[section]), back=None)
+
+
+def test_plone_adapter_public_urls_use_external_url(clean_env, monkeypatch):
+    monkeypatch.setenv("PLONE_BASE_URL", "http://traefik:8081/Plone")
+    monkeypatch.setenv("PLONE_EXTERNAL_URL", "https://www.example.org/plone/")
+    monkeypatch.setenv("PLONE_USERNAME", "admin")
+    monkeypatch.setenv("PLONE_PASSWORD", "secret")
+
+    adapter = PloneStorageAdapter()
+    assert adapter.get_url_from_path("/articles/a") == "http://traefik:8081/Plone/articles/a"
+    assert adapter.get_public_url_from_path("/articles/a") == "https://www.example.org/plone/articles/a"
+    assert adapter.get_own_webcode_url("ABC") == "https://www.example.org/plone/resolvewebcode/ABC"
+
+
+def test_plone_adapter_public_urls_default_to_base_url(clean_env, monkeypatch):
+    monkeypatch.setenv("PLONE_BASE_URL", "http://localhost:8080/Plone")
+    monkeypatch.delenv("PLONE_EXTERNAL_URL", raising=False)
+    monkeypatch.setenv("PLONE_USERNAME", "admin")
+    monkeypatch.setenv("PLONE_PASSWORD", "secret")
+
+    adapter = PloneStorageAdapter()
+    assert adapter.get_own_webcode_url("ABC") == "http://localhost:8080/Plone/resolvewebcode/ABC"
+
+
+@pytest.mark.parametrize("language, article_slug", [("en", "123-en"), ("fr", "123-de")])
+def test_link_candidate_detection_with_article_namespaces(monkeypatch, language, article_slug):
+    monkeypatch.setenv("IEH_BASE_URL", "http://ieh.example.test")
+    monkeypatch.setenv("PLONE_EXTERNAL_URL", "https://plone.example.test/rules/")
+    internal_url = "http://traefik:8081/Plone"
+
+    def search(request: httpx.Request) -> httpx.Response:
+        assert request.method == "POST"
+        assert request.url == f"{internal_url}/@querystring-search"
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {"@id": f"{internal_url}/articles/123-de", "xml_lang": "de"},
+                    {"@id": f"{internal_url}/articles/123-en", "xml_lang": "en"},
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(search)) as client:
+        service = PloneDownloadService(internal_url, client)
+        section = Section(
+            sec_type="main",
+            label_title_raw="<title>Main</title>",
+            content_raw=(
+                '<p>DGUV Information 123-456 '
+                '<ext-link xlink:href="https://example.test">Link</ext-link></p>'
+                "<p><mml:math><mml:mi>x</mml:mi></mml:math></p>"
+            ),
+            section_id="sec1",
+            sections=[],
+        )
+
+        service._PloneDownloadService__find_and_replace_links_in_section(None, language, section)
+
+        root = etree.fromstring(
+            f'<root xmlns:mml="http://www.w3.org/1998/Math/MathML" '
+            f'xmlns:xlink="http://www.w3.org/1999/xlink">{section.content_raw}</root>'
+        )
+        article_link = root.xpath(
+            f'.//ext-link[@xlink:href="https://plone.example.test/rules/articles/{article_slug}"]',
+            namespaces={"xlink": "http://www.w3.org/1999/xlink"},
+        )
+        assert len(article_link) == 1
+        assert article_link[0].text == "DGUV Information 123-456"
+        assert root.find(".//{http://www.w3.org/1998/Math/MathML}math") is not None
+
+
+def test_link_replacements_take_precedence_over_article_lookup(clean_env, mocker):
+    os.environ["IEH_BASE_URL"] = "http://ieh.example.test"
+    with httpx.Client() as client:
+        service = PloneDownloadService("http://plone.example.test/Plone", client)
+        lookup = mocker.patch.object(
+            service,
+            "_PloneDownloadService__get_href_from_article_id",
+            return_value="https://plone.example.test/articles/123",
+        )
+        section = Section(
+            sec_type="main",
+            label_title_raw="<title>Main</title>",
+            content_raw="<p>DGUV Vorschrift 40 and DGUV Information 123-456</p>",
+            section_id="sec1",
+            sections=[],
+        )
+
+        service._PloneDownloadService__find_and_replace_links_in_section(
+            None, "de", section, {"DGUV Vorschrift 40": "https://example.org/v40"}
+        )
+
+        root = etree.fromstring(
+            f'<root xmlns:xlink="http://www.w3.org/1999/xlink">{section.content_raw}</root>'
+        )
+        hrefs = {link.text: link.get("{http://www.w3.org/1999/xlink}href") for link in root.iter("ext-link")}
+        assert hrefs == {
+            "DGUV Vorschrift 40": "https://example.org/v40",
+            "DGUV Information 123-456": "https://plone.example.test/articles/123",
+        }
+        lookup.assert_called_once_with("DGUV Information 123-456", "de")

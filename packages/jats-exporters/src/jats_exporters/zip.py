@@ -29,13 +29,14 @@ class ZipExporter:
         document_for_pdf: JATSDocument,
         media: dict[str, tuple[str, tuple[bytes, str] | None]],
         metadata: dict[str, Any],
+        own_webcode_url: str | None = None,
     ) -> tuple[bytes, str]:
         """Return a ZIP archive and its suggested filename."""
         base_name = self._get_base_name(document_for_jats)
         jats_content = self.jats_exporter.export(document_for_jats)
         html_content = self.html_exporter.export(document_for_html)
         markdown_content = self.markdown_exporter.export(document_for_html)
-        pdf_content, _ = self.pdf_exporter.export(document_for_pdf)
+        pdf_content, _ = self.pdf_exporter.export(document_for_pdf, own_webcode_url=own_webcode_url)
 
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zip_file:

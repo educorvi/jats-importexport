@@ -1,9 +1,12 @@
+from api.auth import APIKeyLevel
 import pytest
 
-from api.services.keyval_implementations import (
+from api.services.cache import (
+    InMemoryCache,
+)
+from api.services.cache.CacheInterface import (
     EXPORT_CACHE_REQUESTS,
     ExportType,
-    InMemoryCache,
 )
 
 
@@ -19,16 +22,16 @@ async def test_export_cache_metrics(export_type, value):
         )._value.get()
 
     hits, misses = count("hit"), count("miss")
-    assert await cache.get("/article/", export_type) is None
+    assert await cache.get("/article/", APIKeyLevel.API_KEY, export_type) is None
     assert count("miss") == misses + 1
     assert count("hit") == hits
 
-    await cache.set("article", export_type, value)
-    assert await cache.get("/article/", export_type) == value
+    await cache.set("article", [APIKeyLevel.API_KEY], export_type, value)
+    assert await cache.get("/article/", APIKeyLevel.API_KEY, export_type) == value
     assert count("hit") == hits + 1
     assert count("miss") == misses + 1
 
     await cache.delete("article", export_type)
-    assert await cache.get("article", export_type) is None
+    assert await cache.get("article", APIKeyLevel.API_KEY, export_type) is None
     assert count("miss") == misses + 2
     assert count("hit") == hits + 1
