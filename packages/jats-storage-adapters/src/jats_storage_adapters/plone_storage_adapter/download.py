@@ -129,7 +129,7 @@ class PloneDownloadService:
             ),
             cache=False,
         )
-        self.__find_and_replace_link_candidates(article, article.front)
+        self.__find_and_replace_link_candidates(article, article.front, (options or {}).get("link_replacements"))
         return article, {
             "has_copyright_restricted_images": has_copyright_restricted_images[0],
             "has_dguv_hint": article.front.has_dguv_hint,
@@ -170,7 +170,7 @@ class PloneDownloadService:
             ),
             cache=False,
         )
-        self.__find_and_replace_link_candidates(part, front)
+        self.__find_and_replace_link_candidates(part, front, (options or {}).get("link_replacements"))
 
         return (
             part,
@@ -456,16 +456,22 @@ class PloneDownloadService:
 
         return replace_media_link
 
-    def __find_and_replace_links_in_section(self, article_id: str | None, language: str, section: GenericSection):
+    def __find_and_replace_links_in_section(
+        self,
+        article_id: str | None,
+        language: str,
+        section: GenericSection,
+        link_replacements: dict[str, str] | None = None,
+    ):
         """Wrap mentions of other DGUV articles in the section content with <ext-link> tags.
 
         Matches are only replaced if:
             - The match does not reference the article itself.
             - The match is allowed as a direct child of the owning element per the JATS schema.
-            - The match corresponds to an existing article in Plone.
+            - The match has an href in ``link_replacements`` or corresponds to an existing article in Plone.
         """
         for subsection in section.sections:
-            self.__find_and_replace_links_in_section(article_id, language, subsection)
+            self.__find_and_replace_links_in_section(article_id, language, subsection, link_replacements)
 
         if not section.content_raw:
             return
@@ -504,7 +510,9 @@ class PloneDownloadService:
                     normalized_match = self.__normalize_identifier(match.group(0))
                     if self.__is_self_match(article_id, normalized_match):
                         continue
-                    href = self.__get_href_from_article_id(normalized_match, language)
+                    href = (link_replacements or {}).get(match.group(0))
+                    if href is None:
+                        href = self.__get_href_from_article_id(normalized_match, language)
                     if href is None:
                         continue
                     matches.append((match, href))
@@ -545,24 +553,29 @@ class PloneDownloadService:
             etree.tostring(child, encoding="unicode", with_tail=True) for child in root
         )
 
-    def __find_and_replace_link_candidates(self, part: Article | Body | Back | GenericSection, front: Front):
+    def __find_and_replace_link_candidates(
+        self,
+        part: Article | Body | Back | GenericSection,
+        front: Front,
+        link_replacements: dict[str, str] | None = None,
+    ):
         article_id = front.article_id
         language = front.xml_lang
         if isinstance(part, Article):
             for section in part.body.sections:
-                self.__find_and_replace_links_in_section(article_id, language, section)
+                self.__find_and_replace_links_in_section(article_id, language, section, link_replacements)
             if part.back is not None:
                 for section in part.back.sections:
-                    self.__find_and_replace_links_in_section(article_id, language, section)
+                    self.__find_and_replace_links_in_section(article_id, language, section, link_replacements)
         elif isinstance(part, Body):
             for section in part.sections:
-                self.__find_and_replace_links_in_section(article_id, language, section)
+                self.__find_and_replace_links_in_section(article_id, language, section, link_replacements)
         elif isinstance(part, Back):
             for section in part.sections:
-                self.__find_and_replace_links_in_section(article_id, language, section)
+                self.__find_and_replace_links_in_section(article_id, language, section, link_replacements)
         else:
             for section in part.sections:
-                self.__find_and_replace_links_in_section(article_id, language, section)
+                self.__find_and_replace_links_in_section(article_id, language, section, link_replacements)
 
     def get_metadata(self, url: str, resolve_related_items: bool = True) -> Front:
         article = self.__get_json(url, None)

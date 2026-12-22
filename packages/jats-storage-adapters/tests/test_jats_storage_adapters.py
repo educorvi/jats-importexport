@@ -769,3 +769,35 @@ def test_link_candidate_detection_with_article_namespaces(monkeypatch, language,
         assert len(article_link) == 1
         assert article_link[0].text == "DGUV Information 123-456"
         assert root.find(".//{http://www.w3.org/1998/Math/MathML}math") is not None
+
+
+def test_link_replacements_take_precedence_over_article_lookup(clean_env, mocker):
+    os.environ["IEH_BASE_URL"] = "http://ieh.example.test"
+    with httpx.Client() as client:
+        service = PloneDownloadService("http://plone.example.test/Plone", client)
+        lookup = mocker.patch.object(
+            service,
+            "_PloneDownloadService__get_href_from_article_id",
+            return_value="https://plone.example.test/articles/123",
+        )
+        section = Section(
+            sec_type="main",
+            label_title_raw="<title>Main</title>",
+            content_raw="<p>DGUV Vorschrift 40 and DGUV Information 123-456</p>",
+            section_id="sec1",
+            sections=[],
+        )
+
+        service._PloneDownloadService__find_and_replace_links_in_section(
+            None, "de", section, {"DGUV Vorschrift 40": "https://example.org/v40"}
+        )
+
+        root = etree.fromstring(
+            f'<root xmlns:xlink="http://www.w3.org/1999/xlink">{section.content_raw}</root>'
+        )
+        hrefs = {link.text: link.get("{http://www.w3.org/1999/xlink}href") for link in root.iter("ext-link")}
+        assert hrefs == {
+            "DGUV Vorschrift 40": "https://example.org/v40",
+            "DGUV Information 123-456": "https://plone.example.test/articles/123",
+        }
+        lookup.assert_called_once_with("DGUV Information 123-456", "de")

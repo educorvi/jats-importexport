@@ -10,6 +10,7 @@ from api.models import (
     HTTP409Conflict,
     HTTP422UnprocessableEntity,
     JatsDocumentResponse,
+    LinkReplacementsRequest,
     MarkdownDocumentResponse,
     MetadataResponse,
     PdfVariantEnum,
@@ -29,6 +30,12 @@ from api.services.export import (
 router = APIRouter(prefix="/export", tags=["Export"])
 
 logger = logging.getLogger(__name__)
+
+LINK_REPLACEMENTS_DESCRIPTION = (
+    "Same output as the corresponding `GET /export` endpoint, but each link candidate whose matched text is a key"
+    " in `link_replacements` links to the provided URL instead of the matching article."
+    " Results with a non-empty `link_replacements` are not cached."
+)
 
 
 @router.get(
@@ -177,3 +184,124 @@ async def structure_tree(
 ):
     toc_entries = await structure_tree_export(path, api_key_level, max_level)
     return StructureTreeResponse.model_validate({"tree": toc_entries})
+
+
+@router.post(
+    "/jats",
+    operation_id="export_jats_with_link_replacements",
+    response_model=JatsDocumentResponse,
+    responses={
+        404: {"model": HTTP404NotFound},
+        409: {"model": HTTP409Conflict},
+        422: {"model": HTTP422UnprocessableEntity},
+    },
+    summary="Export JATS with custom link targets",
+    description=LINK_REPLACEMENTS_DESCRIPTION,
+)
+async def export_jats_with_link_replacements(
+    body: LinkReplacementsRequest,
+    path: str = Depends(resolve_export_path),
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    return await jats_export(path, api_key_level, body.link_replacements)
+
+
+@router.post(
+    "/html",
+    operation_id="export_html_with_link_replacements",
+    response_model=HtmlDocumentResponse,
+    responses={
+        404: {"model": HTTP404NotFound},
+        409: {"model": HTTP409Conflict},
+        422: {"model": HTTP422UnprocessableEntity},
+    },
+    summary="Export HTML with custom link targets",
+    description=LINK_REPLACEMENTS_DESCRIPTION,
+)
+async def export_html_with_link_replacements(
+    body: LinkReplacementsRequest,
+    path: str = Depends(resolve_export_path),
+    include_edit_links: bool = False,
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    return await html_export(path, api_key_level, include_edit_links, body.link_replacements)
+
+
+@router.post(
+    "/md",
+    operation_id="export_md_with_link_replacements",
+    response_model=MarkdownDocumentResponse,
+    responses={
+        404: {"model": HTTP404NotFound},
+        409: {"model": HTTP409Conflict},
+        422: {"model": HTTP422UnprocessableEntity},
+    },
+    summary="Export Markdown with custom link targets",
+    description=LINK_REPLACEMENTS_DESCRIPTION,
+)
+async def export_md_with_link_replacements(
+    body: LinkReplacementsRequest,
+    path: str = Depends(resolve_export_path),
+    include_edit_links: bool = False,
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    return await md_export(path, api_key_level, include_edit_links, body.link_replacements)
+
+
+@router.post(
+    "/pdf",
+    operation_id="export_pdf_with_link_replacements",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+            "description": "PDF file",
+        },
+        404: {"model": HTTP404NotFound},
+        409: {"model": HTTP409Conflict},
+        422: {"model": HTTP422UnprocessableEntity},
+    },
+    summary="Export PDF with custom link targets",
+    description=LINK_REPLACEMENTS_DESCRIPTION,
+)
+async def export_pdf_with_link_replacements(
+    body: LinkReplacementsRequest,
+    path: str = Depends(resolve_export_path),
+    pdf_variant: PdfVariantEnum = DEFAULT_PDF_VARIANT,
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    pdf_content, filename = await pdf_export(path, api_key_level, pdf_variant, body.link_replacements)
+    return Response(
+        content=pdf_content,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        media_type="application/pdf",
+    )
+
+
+@router.post(
+    "/zip",
+    operation_id="export_zip_with_link_replacements",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}},
+            "description": "ZIP file",
+        },
+        404: {"model": HTTP404NotFound},
+        409: {"model": HTTP409Conflict},
+        422: {"model": HTTP422UnprocessableEntity},
+    },
+    summary="Export a ZIP file with custom link targets",
+    description=LINK_REPLACEMENTS_DESCRIPTION,
+)
+async def export_zip_with_link_replacements(
+    body: LinkReplacementsRequest,
+    path: str = Depends(resolve_export_path),
+    api_key_level: APIKeyLevel = Depends(Permission.READ.check),
+):
+    zip_content, filename = await zip_export(path, api_key_level, body.link_replacements)
+    return Response(
+        content=zip_content,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        media_type="application/zip",
+    )
