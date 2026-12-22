@@ -77,7 +77,7 @@ All settings are read from environment variables.
 | `API_WORKERS`            | `1`       | Number of worker processes                                                                        |
 | `API_CORS_ORIGINS`       | `*`       | Comma-separated list of allowed CORS origins                                                      |
 | `API_LIST_BATCH_SIZE`    | `200`     | Default and maximum number of articles returned by one `/list/` request                           |
-| `API_EXTERNAL_EXPORT_ALLOWED_STATUSES` | `published` | Comma-separated raw Plone review states that external API keys may list and export (normal, partial, async). Other articles return 404 |
+| `API_EXTERNAL_EXPORT_ALLOWED_STATUSES` | `veröffentlicht` | Comma-separated JATS publication states (`veröffentlicht`, `intern veröffentlicht`, `privat`, `Entwurf`) that external API keys may list and export (normal, partial, async). Other articles return 404 |
 | `API_VALIDATE_UPLOAD_XML` | `true` | Validate uploaded JATS XML against the XSD schema. Set to `false` to skip validation |
 
 ### Storage

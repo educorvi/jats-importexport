@@ -15,7 +15,7 @@ from jats_classes import Front, JATSClassInterface, JATSDocument
 from ..errors import InternalError, PathNotFoundExpection
 from ..interface import GetJATSDocumentOptions as BaseGetJATSDocumentOptions
 from ..interface import StorageAdapter
-from .download import PloneDownloadService, PloneGetJATSDocumentOptions
+from .download import REVIEW_STATE_MAPPING, PloneDownloadService, PloneGetJATSDocumentOptions
 from .listing import PloneListingService
 from .modify import PloneModifyService
 from .upload import PloneUploadService
@@ -203,12 +203,12 @@ class PloneStorageAdapter(StorageAdapter):
         url = self.get_url_from_path(path)
         return download_service.get_metadata(url)
 
-    def get_review_state(self, path: str) -> str | None:
-        """Fetch the raw Plone review state of an article."""
+    def get_state(self, path: str) -> str | None:
+        """Fetch the JATS publication state of an article."""
         download_service = PloneDownloadService(self.base_url, self.httpx_client)
         url = self.get_url_from_path(path)
         try:
-            return download_service.get_review_state(url)
+            return download_service.get_state(url)
         except HTTPStatusError as e:
             if e.response.status_code == 404:
                 raise PathNotFoundExpection(path) from e
@@ -277,6 +277,15 @@ class PloneStorageAdapter(StorageAdapter):
         batch_size: int | None = None,
         restrict_statuses: list[str] | None = None,
     ) -> tuple[list[str], int]:
+        plone_restrict_statuses: list[str] | None = None
+        if restrict_statuses is not None:
+            plone_restrict_statuses = [
+                plone_state
+                for plone_state, jats_state in REVIEW_STATE_MAPPING.items()
+                if jats_state in restrict_statuses
+            ]
+            if not plone_restrict_statuses:
+                return [], 0
         items, total = PloneListingService(self.base_url, self.httpx_client).list_article_items(
             fachbereiche=fachbereiche,
             sachgebiete=sachgebiete,
@@ -286,7 +295,7 @@ class PloneStorageAdapter(StorageAdapter):
             get_webcodes=get_webcodes,
             batch_start=batch_start,
             batch_size=batch_size,
-            restrict_statuses=restrict_statuses,
+            restrict_statuses=plone_restrict_statuses,
         )
         if get_webcodes:
             articles = [item.get("webcode") or "" for item in items]

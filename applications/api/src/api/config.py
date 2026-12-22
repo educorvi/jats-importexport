@@ -23,7 +23,7 @@ class APIConfig:
     # Validate uploaded JATS XML against the XSD schema
     VALIDATE_UPLOAD_XML: bool = os.environ.get("API_VALIDATE_UPLOAD_XML", "true").lower() in ("true", "1", "t")
     API_EXTERNAL_EXPORT_ALLOWED_STATUSES: list[str] = [
-        status.strip() for status in os.environ.get("API_EXTERNAL_EXPORT_ALLOWED_STATUSES", "published").split(",")
+        status.strip() for status in os.environ.get("API_EXTERNAL_EXPORT_ALLOWED_STATUSES", "veröffentlicht").split(",")
     ]
     API_TITLE: str = "JATS Import/Export API"
     API_DESCRIPTION: str = (
