@@ -613,7 +613,7 @@ class _SplitUrlAdapter(MockStorageAdapter):
 
 
 def test_related_article_links_use_public_url():
-    document = JATSDocument.from_xml(VALID_JATS_XML, xsd_path=None)
+    document = JATSDocument.from_xml(VALID_JATS_XML)
     document.article.front.related_articles_map = {"ABC": "Related"}
     document.article.front.related_articles_translations_map = {"DEF": ("Übersetzung", "en")}
 
