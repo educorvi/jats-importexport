@@ -618,7 +618,7 @@ class PloneDownloadService:
         return path
 
     def __get_href_from_article_id(self, article_id: str, language: str) -> str | None:
-        """Look up the URL of the article whose article_id matches, or None if not found."""
+        """Look up the public URL of the article whose article_id matches, or None if not found."""
         url = f"{self.base_url}/@querystring-search"
         query = [
             {"i": "portal_type", "o": "plone.app.querystring.operation.selection.any", "v": ["Article"]},
@@ -634,14 +634,19 @@ class PloneDownloadService:
 
         if not search_results:
             return None
-        if len(search_results) == 1:
-            return search_results[0].get("@id")
 
-        matching_language = next((item.get("@id") for item in search_results if item.get("xml_lang") == language), None)
-        if matching_language:
-            return matching_language
-        german_match = next((item.get("@id") for item in search_results if item.get("xml_lang") == "de"), None)
-        if german_match:
-            return german_match
+        article_url: str = search_results[0].get("@id")
+        # select preferred language or german as fallback
+        if len(search_results) > 1:
+            for preferred_language in (language, "de"):
+                match_url = next(
+                    (item.get("@id") for item in search_results if item.get("xml_lang") == preferred_language), None
+                )
+                if match_url:
+                    article_url = match_url
+                    break
 
-        return search_results[0].get("@id")
+        if not article_url:
+            return None
+        article_path = get_path_from_url(self.base_url, article_url)
+        return get_url_from_path(self.external_url, article_path)
