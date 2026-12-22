@@ -678,6 +678,28 @@ def make_article_with_content(content_raw: str) -> Article:
     return Article(front=Front.empty(), body=Body(sections=[section]), back=None)
 
 
+def test_plone_adapter_public_urls_use_external_url(clean_env, monkeypatch):
+    monkeypatch.setenv("PLONE_BASE_URL", "http://traefik:8081/Plone")
+    monkeypatch.setenv("PLONE_EXTERNAL_URL", "https://www.example.org/plone/")
+    monkeypatch.setenv("PLONE_USERNAME", "admin")
+    monkeypatch.setenv("PLONE_PASSWORD", "secret")
+
+    adapter = PloneStorageAdapter()
+    assert adapter.get_url_from_path("/articles/a") == "http://traefik:8081/Plone/articles/a"
+    assert adapter.get_public_url_from_path("/articles/a") == "https://www.example.org/plone/articles/a"
+    assert adapter.get_own_webcode_url("ABC") == "https://www.example.org/plone/resolvewebcode/ABC"
+
+
+def test_plone_adapter_public_urls_default_to_base_url(clean_env, monkeypatch):
+    monkeypatch.setenv("PLONE_BASE_URL", "http://localhost:8080/Plone")
+    monkeypatch.delenv("PLONE_EXTERNAL_URL", raising=False)
+    monkeypatch.setenv("PLONE_USERNAME", "admin")
+    monkeypatch.setenv("PLONE_PASSWORD", "secret")
+
+    adapter = PloneStorageAdapter()
+    assert adapter.get_own_webcode_url("ABC") == "http://localhost:8080/Plone/resolvewebcode/ABC"
+
+
 @pytest.mark.parametrize("language, article_slug", [("en", "123-en"), ("fr", "123-de")])
 def test_link_candidate_detection_with_article_namespaces(monkeypatch, language, article_slug):
     monkeypatch.setenv("IEH_BASE_URL", "http://ieh.example.test")

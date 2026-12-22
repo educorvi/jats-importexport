@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import io
 import zipfile
@@ -13,7 +14,7 @@ from api.auth import APIKeyLevel
 from api.config import APIConfig
 from api.main import app
 from api.services.common import ensure_export_allowed
-from api.services.export import PDF_EXPORTER
+from api.services.export import PDF_EXPORTER, _replace_related_articles_webcode_with_url
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from jats_classes import Front, JATSClassInterface, JATSDocument
@@ -588,3 +589,27 @@ def test_link_related_articles_requires_auth(mocker, mock_adapter):
 
     response = client.post("/modify/link-related-articles", headers={"X-API-Key": "secret"})
     assert response.status_code == 200
+
+
+class _SplitUrlAdapter(MockStorageAdapter):
+    def get_url_from_path(self, path: str) -> str:
+        return f"http://traefik:8081/Plone/{path.lstrip('/')}"
+
+    def get_public_url_from_path(self, path: str) -> str:
+        return f"https://www.example.org/plone/{path.lstrip('/')}"
+
+    def get_path_from_webcode(self, webcode: str) -> str:
+        return f"/articles/{webcode}"
+
+
+def test_related_article_links_use_public_url():
+    document = JATSDocument.from_xml(VALID_JATS_XML, xsd_path=None)
+    document.article.front.related_articles_map = {"ABC": "Related"}
+    document.article.front.related_articles_translations_map = {"DEF": ("Übersetzung", "en")}
+
+    asyncio.run(_replace_related_articles_webcode_with_url(document, _SplitUrlAdapter()))
+
+    assert document.article.front.related_articles_map == {"https://www.example.org/plone/articles/ABC": "Related"}
+    assert document.article.front.related_articles_translations_map == {
+        "https://www.example.org/plone/articles/DEF": ("Übersetzung", "en")
+    }

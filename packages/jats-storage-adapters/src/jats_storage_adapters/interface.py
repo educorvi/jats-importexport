@@ -41,6 +41,10 @@ class StorageAdapter(metaclass=abc.ABCMeta):
         """
         raise NotImplementedError
 
+    def get_public_url_from_path(self, path: str) -> str:
+        """Retrieve the URL for a path that is reachable by readers of exported documents."""
+        return self.get_url_from_path(path)
+
     def get_path_from_url(self, url: str) -> str:
         """Retrieve the storage path from an absolute storage URL."""
         raise NotImplementedError

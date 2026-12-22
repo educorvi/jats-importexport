@@ -19,7 +19,7 @@ from .download import PloneDownloadService, PloneGetJATSDocumentOptions
 from .listing import PloneListingService
 from .modify import PloneModifyService
 from .upload import PloneUploadService
-from .utils import get_path_from_plone_object, get_path_from_url, get_url_from_path
+from .utils import get_external_url, get_path_from_plone_object, get_path_from_url, get_url_from_path
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,7 @@ class PloneStorageAdapter(StorageAdapter):
     """
 
     base_url: str
+    external_url: str
     auth: tuple[str, str]
     httpx_client: httpx.Client
 
@@ -43,6 +44,7 @@ class PloneStorageAdapter(StorageAdapter):
         if base_url is None:
             raise ValueError("PLONE_BASE_URL environment variable is not set")
         self.base_url = base_url.rstrip("/")
+        self.external_url = get_external_url(self.base_url)
 
         username = os.environ.get("PLONE_USERNAME")
         password = os.environ.get("PLONE_PASSWORD")
@@ -70,13 +72,16 @@ class PloneStorageAdapter(StorageAdapter):
     def get_url_from_path(self, path: str) -> str:
         return get_url_from_path(self.base_url, path)
 
+    def get_public_url_from_path(self, path: str) -> str:
+        return get_url_from_path(self.external_url, path)
+
     def get_path_from_url(self, url: str) -> str:
         return get_path_from_url(self.base_url, url)
 
     def get_own_webcode_url(self, webcode: str | None) -> str | None:
         if webcode is None:
             return None
-        return f"{self.base_url}/resolvewebcode/{webcode}"
+        return f"{self.external_url}/resolvewebcode/{webcode}"
 
     # Upload related methods
 

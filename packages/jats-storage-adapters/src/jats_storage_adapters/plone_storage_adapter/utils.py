@@ -1,7 +1,10 @@
 import hashlib
 import hmac
+import logging
 import os
 from urllib.parse import unquote, urlparse
+
+logger = logging.getLogger(__name__)
 
 LINK_SIGNING_KEY = os.environ.get("LINK_SIGNING_KEY")
 
@@ -11,6 +14,15 @@ def get_url_from_path(base_url: str, path: str) -> str:
     if ".." in decoded_path.split("/"):
         raise ValueError("Path must not contain parent directory references '..'")
     return f"{base_url}/{path.strip('/')}"
+
+
+def get_external_url(base_url: str) -> str:
+    """Return the public Plone root URL used in exported documents, falling back to base_url."""
+    external_url = os.environ.get("PLONE_EXTERNAL_URL")
+    if external_url is None:
+        logger.debug("PLONE_EXTERNAL_URL environment variable is not set, defaulting to PLONE_BASE_URL")
+        external_url = base_url
+    return external_url.rstrip("/")
 
 
 def get_path_from_url(base_url: str, url: str) -> str:
