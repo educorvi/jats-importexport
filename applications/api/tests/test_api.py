@@ -25,7 +25,7 @@ client = TestClient(app)
 # ----------------------------------------------------
 
 VALID_JATS_XML = """<?xml version="1.0" encoding="UTF-8"?>
-<article>
+<article xml:lang="en">
     <front>
         <journal-meta>
             <journal-id/>
@@ -34,7 +34,12 @@ VALID_JATS_XML = """<?xml version="1.0" encoding="UTF-8"?>
         <article-meta>
             <title-group>
                 <article-title>API Test Article</article-title>
+                <subtitle>API Test Subtitle</subtitle>
             </title-group>
+            <pub-date>
+                <year/>
+            </pub-date>
+            <abstract/>
         </article-meta>
     </front>
     <body>
@@ -48,7 +53,7 @@ VALID_JATS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 XML_WITH_IMAGE = """<?xml version="1.0" encoding="UTF-8"?>
-<article xmlns:xlink="http://www.w3.org/1999/xlink">
+<article xmlns:xlink="http://www.w3.org/1999/xlink" xml:lang="en">
     <front>
         <journal-meta>
             <journal-id/>
@@ -57,7 +62,12 @@ XML_WITH_IMAGE = """<?xml version="1.0" encoding="UTF-8"?>
         <article-meta>
             <title-group>
                 <article-title>Image Reference Article</article-title>
+                <subtitle>Image Reference Subtitle</subtitle>
             </title-group>
+            <pub-date>
+                <year/>
+            </pub-date>
+            <abstract/>
         </article-meta>
     </front>
     <body>
@@ -129,7 +139,7 @@ class MockStorageAdapter(StorageAdapter):
         if path == "nonexistent":
             raise PathNotFoundExpection(path)
         # Return a valid JATSDocument
-        return JATSDocument.from_xml(VALID_JATS_XML, xsd_path=None), {}
+        return JATSDocument.from_xml(VALID_JATS_XML), {}
 
     def get_jats_document_part(self, path: str, sub_path: str, options: GetJATSDocumentOptions | None = None) -> tuple[JATSClassInterface, Front]:
         raise NotImplementedError("get_jats_document_part is not implemented in MockStorageAdapter")

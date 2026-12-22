@@ -20,6 +20,8 @@ class APIConfig:
     API_KEY_MANAGER_API_ID: str | None = os.environ.get("API_KEY_MANAGER_API_ID") or None
     API_KEY_MANAGER_API_ID_EXTERNAL: str | None = os.environ.get("API_KEY_MANAGER_API_ID_EXTERNAL") or None
     LIST_BATCH_SIZE: int = int(os.environ.get("API_LIST_BATCH_SIZE", 200))
+    # Validate uploaded JATS XML against the XSD schema
+    VALIDATE_UPLOAD_XML: bool = os.environ.get("API_VALIDATE_UPLOAD_XML", "true").lower() in ("true", "1", "t")
     API_EXTERNAL_EXPORT_ALLOWED_STATUSES: list[str] = [
         status.strip() for status in os.environ.get("API_EXTERNAL_EXPORT_ALLOWED_STATUSES", "published").split(",")
     ]
