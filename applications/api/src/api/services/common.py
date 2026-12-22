@@ -62,9 +62,9 @@ async def resolve_path(path: str | None = None, webcode: str | None = None) -> s
 
 
 async def ensure_export_allowed(path: str, api_key_level: APIKeyLevel) -> None:
-    """Reject exports of articles whose review state is not allowed for external API keys.
+    """Reject exports of articles whose JATS state is not allowed for external API keys.
 
-    The review state is fetched live (never cached) because it can change in Plone without going through this API.
+    The state is fetched live (never cached) because it can change in Plone without going through this API.
     Articles that are not allowed are reported as not found, mirroring how ``/list`` hides them.
     """
     if api_key_level.satisfies(APIKeyLevel.MANAGER_INTERNAL):
@@ -75,12 +75,12 @@ async def ensure_export_allowed(path: str, api_key_level: APIKeyLevel) -> None:
         raise not_found
     adapter = get_adapter_instance()
     try:
-        review_state = await asyncio.to_thread(adapter.get_review_state, path)
+        state = await asyncio.to_thread(adapter.get_state, path)
     except PathNotFoundExpection:
         raise not_found
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error checking document status: {e}")
-    if review_state not in allowed_statuses:
+    if state not in allowed_statuses:
         raise not_found
 
 
