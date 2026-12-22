@@ -82,10 +82,14 @@ class Article(JATSClassInterface):
     @override
     def replace_media_links(
         self,
-        media_link_conversion: Callable[[str, tuple[bytes, str] | None], str],
+        media_link_conversion: Callable[[etree.Element, str, tuple[bytes, str] | None], str],
         media_downloader: Callable[[str], tuple[bytes, str]] | None = None,
-    ) -> dict[str, tuple[str, tuple[bytes, str] | None]]:
-        replaced_links = {}
+        cache: bool = True,
+    ) -> dict[str, tuple[str, tuple[bytes, str] | None]] | None:
+        if cache:
+            replaced_links = {}
+        else:
+            replaced_links = None
         self.body._replace_media_links(replaced_links, media_link_conversion, media_downloader)
         if self.back is not None:
             self.back._replace_media_links(replaced_links, media_link_conversion, media_downloader)

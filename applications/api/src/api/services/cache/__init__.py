@@ -5,7 +5,7 @@ from api.services.cache.CacheInterface import CacheInterface
 from api.services.cache.DiskCache import DiskCache
 from api.services.cache.HybridCache import HybridCache
 from api.services.cache.InMemoryCache import InMemoryCache
-from api.services.cache.PloneFilecache import PloneFilecache
+from api.services.cache.PloneFilecache import PloneFilecache  # ty: ignore[deprecated]
 from api.services.cache.ValKeyCache import ValKeyCache
 
 logger = logging.getLogger(__name__)
@@ -26,7 +26,7 @@ def create_cache(
             return InMemoryCache(cache_id, cache_name, clean_on_restart)
         case "plone":
             logger.info(f"Using PloneFilecache cache implementation for cache {cache_id}")
-            return PloneFilecache(cache_id, cache_name, clean_on_restart)
+            return PloneFilecache(cache_id, cache_name, clean_on_restart)  # ty: ignore[deprecated]
         case "hybrid":
             logger.info(f"Using Hybrid cache implementation for cache {cache_id}")
             return HybridCache(cache_id, cache_name, clean_on_restart)

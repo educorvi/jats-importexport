@@ -304,6 +304,14 @@
     <xsl:template match="@content-type" mode="table-copy"/>
 
 
+    <!-- Keep the table's style as data attribute so it does not apply as inline CSS -->
+    <xsl:template match="table/@style" mode="table-copy">
+        <xsl:attribute name="data-style">
+            <xsl:value-of select="."/>
+        </xsl:attribute>
+    </xsl:template>
+
+
     <!-- ============================================================= -->
     <!--  Lists                                                        -->
     <!-- ============================================================= -->

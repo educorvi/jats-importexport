@@ -26,8 +26,8 @@ from jats_examples.sections import (
 )
 from lxml import etree
 
-XSD_PATH = str(Path(jats_classes.__file__).parent / "schema" / "dguv_jats.xsd")
-XML_SCHEMA = xmlschema.XMLSchema(XSD_PATH)
+# XSD_PATH = str(Path(jats_classes.__file__).parent / "schema" / "dguv_jats.xsd")
+# XML_SCHEMA = xmlschema.XMLSchema(XSD_PATH)
 
 
 # --------------------------------------------------
@@ -36,7 +36,7 @@ XML_SCHEMA = xmlschema.XMLSchema(XSD_PATH)
 
 
 def test_body_and_sections_recursive():
-	doc = JATSDocument.from_xml(SECTION_DOCUMENT, xsd_path=None)
+	doc = JATSDocument.from_xml(SECTION_DOCUMENT)
 	body = doc.article.body
 	assert isinstance(body, Body)
 	assert len(body.sections) == 1
@@ -65,7 +65,7 @@ def test_body_and_sections_recursive():
 
 
 def test_back_appendix_parsing():
-	doc = JATSDocument.from_xml(SECTION_DOCUMENT, xsd_path=None)
+	doc = JATSDocument.from_xml(SECTION_DOCUMENT)
 	back = doc.article.back
 	assert isinstance(back, Back)
 	assert len(back.sections) == 1
@@ -168,7 +168,7 @@ def test_replace_media_links_in_label_title_raw():
 	)
 	converted_urls = []
 
-	def convert_media_link(url, _media):
+	def convert_media_link(_element, url, _media):
 		converted_urls.append(url)
 		return f"converted/{url}"
 
@@ -192,7 +192,7 @@ def test_replace_media_links_in_content_with_article_namespaces():
 		section_id=None,
 		sections=[],
 	)
-	section.replace_media_links(lambda url, _media: f"converted/{url}")
+	section.replace_media_links(lambda _element, url, _media: f"converted/{url}")
 
 	root = etree.fromstring(section.content_raw)
 	graphic = root.find(".//graphic")
@@ -290,22 +290,22 @@ def test_section_missing_title_and_label_parses_but_has_no_metadata():
 
 def test_jats_document_rejects_sec_missing_title_and_label_against_schema():
 	with pytest.raises(ValueError):
-		JATSDocument.from_xml(INVALID_DOC_SEC_MISSING_TITLE_AND_LABEL, xsd_path=XSD_PATH)
+		JATSDocument.from_xml(INVALID_DOC_SEC_MISSING_TITLE_AND_LABEL)
 
 	with pytest.raises(ValueError):
-		JATSDocument.from_xml_with_parsed_schema(INVALID_DOC_SEC_MISSING_TITLE_AND_LABEL, xml_schema=XML_SCHEMA)
+		JATSDocument.from_xml(INVALID_DOC_SEC_MISSING_TITLE_AND_LABEL)
 
 
 def test_jats_document_rejects_ref_list_before_nested_sec_against_schema():
 	with pytest.raises(ValueError):
-		JATSDocument.from_xml(INVALID_DOC_REF_LIST_BEFORE_SEC, xsd_path=XSD_PATH)
+		JATSDocument.from_xml(INVALID_DOC_REF_LIST_BEFORE_SEC)
 
 	with pytest.raises(ValueError):
-		JATSDocument.from_xml_with_parsed_schema(INVALID_DOC_REF_LIST_BEFORE_SEC, xml_schema=XML_SCHEMA)
+		JATSDocument.from_xml(INVALID_DOC_REF_LIST_BEFORE_SEC)
 
 
 def test_jats_document_accepts_section_document_against_schema():
-	doc = JATSDocument.from_xml(SECTION_DOCUMENT, xsd_path=XSD_PATH)
+	doc = JATSDocument.from_xml(SECTION_DOCUMENT)
 	assert doc.article.body.sections[0].title == "Introduction"
 	assert doc.article.back is not None
 	assert doc.article.back.sections[0].sections[0].title == "First Appendix"

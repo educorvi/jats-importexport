@@ -17,7 +17,7 @@ from jats_storage_adapters.interface import StorageAdapter
 from lxml import etree
 from shared.XMLParser import create_xml_parser, is_path_within
 
-from ..config import StorageConfig
+from ..config import APIConfig, StorageConfig
 from ..models import UploadFileResponse
 from .common import get_adapter_instance
 from .upload_docx import adapt_docx_xml, get_xml_from_docx_content
@@ -265,7 +265,7 @@ def _create_JATSDocument_from_xml_root(root: etree._Element) -> JATSDocument:
     """Create a JATSDocument from an lxml root element."""
     xml_content = etree.tostring(root, encoding="unicode")
     try:
-        return JATSDocument.from_xml(xml_content, xsd_path=None)
+        return JATSDocument.from_xml(xml_content, validate=APIConfig.VALIDATE_UPLOAD_XML)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid JATS XML: {e}")
 

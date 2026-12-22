@@ -112,12 +112,16 @@ _FRONT_WITH_WHITESPACE = """<journal-meta>
     <journal-title-group>
         <journal-title> Journal   of Testing </journal-title>
     </journal-title-group>
+    <issn />
 </journal-meta>
 <article-meta>
     <title-group>
         <article-title>Readable <italic> JATS </italic> Front</article-title>
         <subtitle> First   subtitle </subtitle>
     </title-group>
+    <pub-date date-type="Ausgabedatum">
+        <day>2</day><month>3</month><year>2024</year>
+    </pub-date>
     <self-uri xlink:href="  https://example.test/article-123  "/>
     <related-article xlink:href=" p234 " related-article-type="companion">
         Related article
