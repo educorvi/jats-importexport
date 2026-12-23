@@ -45,6 +45,9 @@ typecheck: check_dependency_uv
 test: check_dependency_uv
 	$(MACOS_LIB_ENV) uv run pytest
 
+# Run format, lint, typecheck, and tests
+ready: format lint typecheck test
+
 # Build all workspace packages
 build: check_dependency_uv
 	uv build --all-packages

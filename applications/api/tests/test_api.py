@@ -207,7 +207,7 @@ def mock_adapter(mocker, request, monkeypatch):
 
 
 def test_status_endpoint():
-    response = client.get("/status")
+    response = client.get("/")
     assert response.status_code == 200
     assert response.json()["status"] == "healthy"
 
@@ -522,7 +522,7 @@ def test_upload_zip_success(mock_adapter):
 
 def test_auth_status_is_always_public(mocker):
     mocker.patch.object(APIConfig, "API_KEY", "secret")
-    response = client.get("/status")
+    response = client.get("/")
     assert response.status_code == 200
 
 
