@@ -639,7 +639,8 @@ def test_plone_storage_adapter_save_jats_document_success(clean_env, mocker):
 
     # Check that Folders, Article, Front, Body, Sections were recursively posted
     post_types = [p[1].get("@type") for p in created_posts]
-    assert "Folder" in post_types
+    # Folders should not be created
+    assert "Folder" not in post_types
     assert "Article" in post_types
     assert "Body" in post_types
     assert "Section" in post_types
