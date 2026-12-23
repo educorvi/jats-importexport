@@ -21,6 +21,9 @@ check_dependency_%:
 install: check_dependency_uv packages/api-client/pyproject.toml
 	uv sync --all-packages --all-groups
 
+start:
+	uv run start-api
+
 # Lint with ruff
 lint: check_dependency_uv
 	uv run ruff check .
