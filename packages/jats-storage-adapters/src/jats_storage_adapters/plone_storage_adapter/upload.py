@@ -8,7 +8,6 @@ import json
 import logging
 import mimetypes
 import os
-import re
 
 import httpx
 from jats_classes import (
@@ -125,8 +124,7 @@ class PloneUploadService:
         self, front: Front, container: str, create_media_container: bool = False
     ) -> tuple[str, str | None]:
         """Create an empty Article in the specified container."""
-        new_container = self.__create_container(container)
-        url = get_url_from_path(self.base_url, new_container)
+        url = get_url_from_path(self.base_url, container)
         metadata = front.to_dict()
         if not metadata.get("title"):
             metadata["title"] = "Empty Article"
@@ -156,45 +154,6 @@ class PloneUploadService:
         self.__change_workflow_status(url, article.front.veroeffentlichungsstatus)
 
         return container
-
-    def __make_path_part_id_safe(self, part: str) -> str:
-        """Make a path safe for use as a Plone object ID"""
-        return re.sub(r"[^a-z0-9]+", "-", part.lower()).strip("-")
-
-    def __create_container(self, container: str) -> str:
-        """Recursively create folder structures ('Folder' type) in Plone if missing.
-        Args:
-            container: The path to the container in the storage system.
-        Returns:
-            The URL of the created or existing container (last folder in the path).
-        """
-        logger.debug(f"Creating container: {container}")
-        parts = [p for p in container.strip("/").split("/") if p]
-        current_path = ""
-        parent_url = self.base_url
-
-        for part in parts:
-            new_content_id = self.__make_path_part_id_safe(part)
-            current_path = f"{current_path}/{new_content_id}" if current_path else new_content_id
-            url = get_url_from_path(self.base_url, current_path)
-
-            response = self.httpx_client.get(url)
-            if response.status_code == 200:
-                parent_url = url
-                continue
-            if response.status_code != 404:
-                response.raise_for_status()
-
-            response = self.httpx_client.post(
-                parent_url, json={"@type": "Folder", "title": self._clean_title(part), "id": new_content_id}
-            )
-            response.raise_for_status()
-
-            # Set the workflow state of the newly created folder to 'intern veröffentlicht' to make it accessible.
-            parent_url = response.json().get("@id", url)
-            self._apply_workflow_transition(parent_url, PUBLISH_FOLDER_TRANSITION, include_children=False)
-
-        return get_path_from_url(self.base_url, parent_url)
 
     def __create_article_media_container(self, container_url: str) -> str:
         """Create a media container inside a Plone Article for storing media files."""

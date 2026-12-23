@@ -27,7 +27,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-edi
 # WeasyPrint system dependencies
 FROM rockylinux/rockylinux:10-ubi AS packages
 
-ARG RUN_DEPS="pango harfbuzz gdk-pixbuf2 libffi-devel shadow-utils shared-mime-info"
+ARG RUN_DEPS="pango harfbuzz gdk-pixbuf2 libffi-devel shadow-utils shared-mime-info tzdata"
 
 RUN mkdir -p /micro-root \
     && dnf install -y \

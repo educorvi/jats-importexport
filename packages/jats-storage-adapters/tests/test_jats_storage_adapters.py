@@ -560,7 +560,6 @@ def test_plone_storage_adapter_save_jats_document_success(clean_env, mocker):
 
     # Reusable responses
     res_200 = lambda url: make_response(status_code=200, json={}, url=url)
-    res_404 = lambda url: make_response(status_code=404, json={}, url=url)
 
     # Dict to keep track of created objects in Plone
     created_posts = []
@@ -572,13 +571,8 @@ def test_plone_storage_adapter_save_jats_document_success(clean_env, mocker):
         created_posts.append((url, json_body))
         return make_response(status_code=201, json={"@id": new_url}, method="POST", url=url)
 
-    def mock_get_side_effect(url, *args, **kwargs):
-        # We need to simulate folder existence check.
-        if url == "http://localhost:8080/Plone/jats-file":
-            return res_404(url)  # doesn't exist, will be created
-        return res_200(url)
-
-    mocker.patch.object(adapter.httpx_client, "get", side_effect=mock_get_side_effect)
+    # The container "jats-file" already exists in Plone
+    mocker.patch.object(adapter.httpx_client, "get", side_effect=lambda url, *args, **kwargs: res_200(url))
     mocker.patch.object(adapter.httpx_client, "post", side_effect=mock_post_side_effect)
 
     # Let's create a minimal JATSDocument to save
@@ -639,7 +633,8 @@ def test_plone_storage_adapter_save_jats_document_success(clean_env, mocker):
 
     # Check that Folders, Article, Front, Body, Sections were recursively posted
     post_types = [p[1].get("@type") for p in created_posts]
-    assert "Folder" in post_types
+    # Folders should not be created
+    assert "Folder" not in post_types
     assert "Article" in post_types
     assert "Body" in post_types
     assert "Section" in post_types
@@ -699,6 +694,31 @@ def make_article_with_content(content_raw: str) -> Article:
         sections=[],
     )
     return Article(front=Front.empty(), body=Body(sections=[section]), back=None)
+
+
+def test_plone_storage_adapter_create_empty_article_rejects_missing_container(clean_env, mocker):
+    os.environ["PLONE_BASE_URL"] = "http://localhost:8080/Plone"
+    os.environ["PLONE_USERNAME"] = "admin"
+    os.environ["PLONE_PASSWORD"] = "secret"
+    adapter = PloneStorageAdapter()
+
+    created_posts = []
+
+    def mock_post_side_effect(url, *args, **kwargs):
+        # Plone answers 404 for a container that does not exist (e.g. a typo in the path)
+        if url == "http://localhost:8080/Plone/jats-fiel":
+            return make_response(status_code=404, json={}, method="POST", url=url)
+        created_posts.append((url, kwargs.get("json", {})))
+        return make_response(status_code=201, json={"@id": f"{url}/x"}, method="POST", url=url)
+
+    mocker.patch.object(adapter.httpx_client, "post", side_effect=mock_post_side_effect)
+
+    front = Front.empty()
+    front.title = "Typo Test"
+    with pytest.raises(InternalError, match="Error creating empty article in jats-fiel"):
+        adapter.create_empty_article(front, "jats-fiel")
+
+    assert created_posts == []
 
 
 def test_plone_adapter_public_urls_use_external_url(clean_env, monkeypatch):
