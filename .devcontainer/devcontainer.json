@@ -1,0 +1,45 @@
+{
+    "name": "Jats Export Import",
+    "dockerComposeFile": "docker-compose.yaml",
+    "service": "devcontainer",
+    "workspaceFolder": "/app",
+    "forwardPorts": [
+        8000
+    ],
+    "overrideCommand": true,
+    "features": {
+        "ghcr.io/devcontainers/features/common-utils:2": {
+            "username": "vscode",
+            "uid": "automatic",
+            "gid": "automatic"
+        },
+        "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+            "moby": false
+        },
+        "ghcr.io/devcontainers/features/git:1": {},
+        "ghcr.io/va-h/devcontainers-features/uv:1": {}
+    },
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-python.python",
+                "ms-azuretools.vscode-docker",
+                "charliermarsh.ruff",
+                "esbenp.prettier-vscode",
+                "shardulm94.trailing-spaces",
+                "tamasfe.even-better-toml",
+                "github.vscode-github-actions",
+                "eamodio.gitlens",
+                "astral-sh.ty"
+            ],
+            "settings": {
+                "python.linting.enabled": true,
+                "python.linting.ruffEnabled": true
+            }
+        }
+    },
+    "mounts": [
+        "source=${localWorkspaceFolder},target=/app,type=bind"
+    ],
+    "postCreateCommand": "make install"
+}
