@@ -22,11 +22,15 @@ class HybridCache(CacheInterface):
         self.string_cache = create_cache(
             self.cache_id, self.cache_name + "-string", False, StorageConfig.HYBRID_CACHE_STRING_BACKEND
         )
-        self.file_cache = create_cache(
-            self.cache_id, self.cache_name + "-file", False, StorageConfig.HYBRID_CACHE_FILE_BACKEND
-        )
-        await self.string_cache.init()
-        await self.file_cache.init()
+        try:
+            await self.string_cache.init()
+            self.file_cache = create_cache(
+                self.cache_id, self.cache_name + "-file", False, StorageConfig.HYBRID_CACHE_FILE_BACKEND
+            )
+            await self.file_cache.init()
+        except Exception:
+            await self._close()
+            raise
 
     @property
     def implementation_name(self) -> str:
@@ -73,5 +77,11 @@ class HybridCache(CacheInterface):
         return CacheStatus(implementation=self.implementation_name, items_in_cache=number_of_items)
 
     async def _close(self) -> None:
-        await self.string_cache.close()
-        await self.file_cache.close()
+        string_cache = getattr(self, "string_cache", None)
+        file_cache = getattr(self, "file_cache", None)
+        try:
+            if string_cache is not None:
+                await string_cache.close()
+        finally:
+            if file_cache is not None:
+                await file_cache.close()

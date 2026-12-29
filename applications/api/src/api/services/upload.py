@@ -67,9 +67,8 @@ async def upload_xml(uploaded_file: UploadFile = File(...), container: str | Non
 
 
 async def upload_zip(uploaded_file: UploadFile = File(...), container: str | None = None) -> UploadFileResponse:
-    adapter_instance = get_adapter_instance()
-
     try:
+        adapter_instance = get_adapter_instance()
         uploaded_file.file.seek(0)
         is_zip = await asyncio.to_thread(zipfile.is_zipfile, uploaded_file.file)
         if not is_zip:
@@ -131,9 +130,8 @@ async def upload_docx(
     uploaded_file: UploadFile = File(...),
     container: str | None = None,
 ) -> UploadFileResponse:
-    adapter_instance = get_adapter_instance()
-
     try:
+        adapter_instance = get_adapter_instance()
         uploaded_file.file.seek(0, 2)
         file_size = uploaded_file.file.tell()
         if file_size > MAX_ZIP_UNCOMPRESSED_SIZE:

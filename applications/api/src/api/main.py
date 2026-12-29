@@ -33,9 +33,14 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-        await init_caches()
-        yield
-        await close_caches()
+        caches_initialized = False
+        try:
+            await init_caches()
+            caches_initialized = True
+            yield
+        finally:
+            if caches_initialized:
+                await close_caches()
 
     app = FastAPI(
         title=APIConfig.API_TITLE,
