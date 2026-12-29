@@ -6,7 +6,7 @@ from typing import Any, cast
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
-from api.services.cache import EXPORT_CACHE
+from api.services.cache import EXPORT_CACHE, PARTIAL_EXPORT_CACHE
 
 from ..models import (
     HTTP400BadRequest,
@@ -110,6 +110,7 @@ async def upload_zip(request: Request, container: str | None = None):
         articles = await upload_zip_service(zip_file, container)
         for url in articles.urls:
             await EXPORT_CACHE.delete(url, None)
+            await PARTIAL_EXPORT_CACHE.delete(url, None)
         return articles
 
 
@@ -142,6 +143,7 @@ async def upload_xml(request: Request, container: str | None = None):
         articles = await upload_xml_service(xml_file, container)
         for url in articles.urls:
             await EXPORT_CACHE.delete(url, None)
+            await PARTIAL_EXPORT_CACHE.delete(url, None)
         return articles
 
 
@@ -171,4 +173,5 @@ async def upload_docx(request: Request, container: str | None = None):
         articles = await upload_docx_service(docx_file, container)
         for url in articles.urls:
             await EXPORT_CACHE.delete(url, None)
+            await PARTIAL_EXPORT_CACHE.delete(url, None)
         return articles
