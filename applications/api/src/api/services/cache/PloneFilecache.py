@@ -64,13 +64,17 @@ class PloneFilecache(CacheInterface):
             base_url=self.base_url,
         )
 
-        response = self.httpx_client.get(self.full_url, params={"include_items": "false"})
-        if response.status_code == httpx.codes.NOT_FOUND:
-            response = self.httpx_client.post(
-                parent_url,
-                json={"@type": "Folder", "id": self.cache_name, "title": self.cache_name},
-            )
-        response.raise_for_status()
+        try:
+            response = self.httpx_client.get(self.full_url, params={"include_items": "false"})
+            if response.status_code == httpx.codes.NOT_FOUND:
+                response = self.httpx_client.post(
+                    parent_url,
+                    json={"@type": "Folder", "id": self.cache_name, "title": self.cache_name},
+                )
+            response.raise_for_status()
+        except Exception:
+            self.httpx_client.close()
+            raise
 
     async def _close(self) -> None:
         self.httpx_client.close()

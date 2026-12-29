@@ -11,8 +11,12 @@ class ValKeyCache(CacheInterface):
 
     async def _init(self) -> None:
         self.client = Valkey(host=StorageConfig.VALKEY_HOST, db=self.cache_id, decode_responses=True)
-        await self.client.ping()
-        await self.client.config_set("maxmemory-policy", "allkeys-lru")
+        try:
+            await self.client.ping()
+            await self.client.config_set("maxmemory-policy", "allkeys-lru")
+        except Exception:
+            await self.client.close()
+            raise
 
     async def _close(self) -> None:
         await self.client.close()
