@@ -78,6 +78,7 @@ _ATTRIBUTES: dict[str, set[str]] = {
         "aria-level",
         "aria-labelledby",
         "data-content-type",
+        "data-hint-level",
         "data-list-level",
         "data-list-type",
         "data-meta-field",

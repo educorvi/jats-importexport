@@ -519,6 +519,19 @@ def test_cleaned_html_preserves_stylesheet_output(exporter_class, document_with_
         assert soup.body.select_one(".article-content")
 
 
+@pytest.mark.parametrize("exporter_class", [HtmlExporter, HtmlExporterStandalone])
+@pytest.mark.parametrize(("hint_level", "expected"), [(None, "info"), ("warning", "warning")])
+def test_cleaned_html_preserves_dguv_hint_level(exporter_class, hint_level, expected):
+    doc = create_mock_document()
+    doc.article.front.dguv_hint_title = "Important"
+    doc.article.front.dguv_hint_level = hint_level
+
+    soup = BeautifulSoup(exporter_class().export(doc), "html.parser")
+    hint = soup.select_one(".dguv-hint")
+    assert hint is not None
+    assert hint["data-hint-level"] == expected
+
+
 def test_cleaned_html_reaches_parts_markdown_and_pdf(document_with_rich_html, caplog):
     doc = document_with_rich_html
     parts = HtmlExporter().export_parts(doc)

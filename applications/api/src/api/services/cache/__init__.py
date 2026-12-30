@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Iterable
 
 from api.config import StorageConfig
 from api.services.cache.CacheInterface import CacheInterface
@@ -39,21 +40,24 @@ def create_cache(
             )
 
 
-async def init_caches():
-    for cache in ALL_CACHES:
-        try:
+async def init_caches(caches: Iterable[CacheInterface] | None = None) -> None:
+    initialized = []
+    try:
+        for cache in ALL_CACHES if caches is None else caches:
             await cache.init()
-        except Exception as e:  # noqa: E722
-            logger.fatal("Cache client init failed:")
-            logger.exception(e)
-            exit(1)
+            initialized.append(cache)
+    except Exception as e:
+        logger.fatal("Cache client init failed:")
+        logger.exception(e)
+        await close_caches(initialized)
+        raise
 
 
-async def close_caches():
-    for cache in ALL_CACHES:
+async def close_caches(caches: Iterable[CacheInterface] | None = None) -> None:
+    for cache in ALL_CACHES if caches is None else caches:
         try:
             await cache.close()
-        except Exception as e:  # noqa: E722
+        except Exception as e:
             logger.warning("Cache client close failed:")
             logger.exception(e)
 

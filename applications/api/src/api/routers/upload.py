@@ -1,10 +1,12 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from io import BytesIO
 from typing import Any, cast
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
-from api.services.cache import EXPORT_CACHE
+from api.services.cache import EXPORT_CACHE, PARTIAL_EXPORT_CACHE
 
 from ..models import (
     HTTP400BadRequest,
@@ -56,6 +58,31 @@ def _upload_file_from_data_uri(data_uri: str, filename: str) -> UploadFile:
     return UploadFile(filename=filename, file=BytesIO(file_bytes))
 
 
+@asynccontextmanager
+async def _upload_file(request: Request, field: str, filename: str) -> AsyncGenerator[UploadFile]:
+    if request.headers.get("content-type", "").startswith("multipart/"):
+        form = await request.form()
+        try:
+            uploaded_file = form.get(field)
+            if uploaded_file is None:
+                raise HTTPException(status_code=422, detail=f"Missing '{field}' form field.")
+            if not isinstance(uploaded_file, StarletteUploadFile):
+                raise HTTPException(status_code=422, detail=f"Invalid '{field}' form field.")
+            yield cast(UploadFile, uploaded_file)
+        finally:
+            await form.close()
+    else:
+        body = await request.json()
+        data_uri = body.get(field)
+        if not data_uri:
+            raise HTTPException(status_code=422, detail=f"Missing '{field}' field in JSON body.")
+        uploaded_file = _upload_file_from_data_uri(data_uri, filename)
+        try:
+            yield uploaded_file
+        finally:
+            await uploaded_file.close()
+
+
 @router.post(
     "/zip",
     operation_id="upload_zip",
@@ -79,24 +106,12 @@ def _upload_file_from_data_uri(data_uri: str, filename: str) -> UploadFile:
     openapi_extra=_request_body_extra("zip_file"),
 )
 async def upload_zip(request: Request, container: str | None = None):
-    content_type = request.headers.get("content-type", "")
-    if content_type.startswith("multipart/"):
-        form = await request.form()
-        zip_file = form.get("zip_file")
-        if zip_file is None:
-            raise HTTPException(status_code=422, detail="Missing 'zip_file' form field.")
-        if not isinstance(zip_file, StarletteUploadFile):
-            raise HTTPException(status_code=422, detail="Invalid 'zip_file' form field.")
-    else:
-        body = await request.json()
-        data_uri = body.get("zip_file")
-        if not data_uri:
-            raise HTTPException(status_code=422, detail="Missing 'zip_file' field in JSON body.")
-        zip_file = _upload_file_from_data_uri(data_uri, "upload.zip")
-    articles = await upload_zip_service(cast(UploadFile, zip_file), container)
-    for url in articles.urls:
-        await EXPORT_CACHE.delete(url, None)
-    return articles
+    async with _upload_file(request, "zip_file", "upload.zip") as zip_file:
+        articles = await upload_zip_service(zip_file, container)
+        for url in articles.urls:
+            await EXPORT_CACHE.delete(url, None)
+            await PARTIAL_EXPORT_CACHE.delete(url, None)
+        return articles
 
 
 @router.post(
@@ -124,24 +139,12 @@ async def upload_zip(request: Request, container: str | None = None):
     openapi_extra=_request_body_extra("xml_file"),
 )
 async def upload_xml(request: Request, container: str | None = None):
-    content_type = request.headers.get("content-type", "")
-    if content_type.startswith("multipart/"):
-        form = await request.form()
-        xml_file = form.get("xml_file")
-        if xml_file is None:
-            raise HTTPException(status_code=422, detail="Missing 'xml_file' form field.")
-        if not isinstance(xml_file, StarletteUploadFile):
-            raise HTTPException(status_code=422, detail="Invalid 'xml_file' form field.")
-    else:
-        body = await request.json()
-        data_uri = body.get("xml_file")
-        if not data_uri:
-            raise HTTPException(status_code=422, detail="Missing 'xml_file' field in JSON body.")
-        xml_file = _upload_file_from_data_uri(data_uri, "upload.xml")
-    articles = await upload_xml_service(cast(UploadFile, xml_file), container)
-    for url in articles.urls:
-        await EXPORT_CACHE.delete(url, None)
-    return articles
+    async with _upload_file(request, "xml_file", "upload.xml") as xml_file:
+        articles = await upload_xml_service(xml_file, container)
+        for url in articles.urls:
+            await EXPORT_CACHE.delete(url, None)
+            await PARTIAL_EXPORT_CACHE.delete(url, None)
+        return articles
 
 
 @router.post(
@@ -166,21 +169,9 @@ async def upload_xml(request: Request, container: str | None = None):
     openapi_extra=_request_body_extra("docx_file"),
 )
 async def upload_docx(request: Request, container: str | None = None):
-    content_type = request.headers.get("content-type", "")
-    if content_type.startswith("multipart/"):
-        form = await request.form()
-        docx_file = form.get("docx_file")
-        if docx_file is None:
-            raise HTTPException(status_code=422, detail="Missing 'docx_file' form field.")
-        if not isinstance(docx_file, StarletteUploadFile):
-            raise HTTPException(status_code=422, detail="Invalid 'docx_file' form field.")
-    else:
-        body = await request.json()
-        data_uri = body.get("docx_file")
-        if not data_uri:
-            raise HTTPException(status_code=422, detail="Missing 'docx_file' field in JSON body.")
-        docx_file = _upload_file_from_data_uri(data_uri, "upload.docx")
-    articles = await upload_docx_service(cast(UploadFile, docx_file), container)
-    for url in articles.urls:
-        await EXPORT_CACHE.delete(url, None)
-    return articles
+    async with _upload_file(request, "docx_file", "upload.docx") as docx_file:
+        articles = await upload_docx_service(docx_file, container)
+        for url in articles.urls:
+            await EXPORT_CACHE.delete(url, None)
+            await PARTIAL_EXPORT_CACHE.delete(url, None)
+        return articles
